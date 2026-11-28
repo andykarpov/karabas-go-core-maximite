@@ -8,11 +8,11 @@ A Colour Maximite core for the Karabas Go, Mini and Mini G boards (Xilinx Sparta
 
 ## Licence of MMBasic (read first)
 
-MMBasic 4.5 (Geoff Graham) may not be distributed, as source (modified or not) or as objects / .hex, without his written permission. So:
+MMBasic 4.5 (Geoff Graham): 2026-11-28 he gave the user written permission (e-mail) to use and redistribute MMBasic, free of charge and without restrictions. The user's decision after it: the `.kg` goes into git, the MMBasic source stays out (unchanged rules below). So:
 
 - **No MMBasic text in git**: no copies, no patched files, no diffs. `src/mmb/prep.sh` unpacks the user's local `MMBasicSource.zip` (default `~/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip`, `MMBASIC_ZIP=`) into `build/mmsrc` (gitignored) and applies the build fixes as scripted edits; `src/mmb/fast.py` inserts the optional speed-ups as `#ifdef KG_FAST` blocks, located by function name and structure (no MMBasic statements in it).
-- **No binaries with MMBasic inside in git** (`build/` only). The `.kg` is published as a GitHub release asset only: 2026-11-28 the user decided to release and takes care of the author's permission himself.
-- The repo is public since the release (our sources only).
+- **The only binary with MMBasic inside in git is `src/maximite.kg`** (the other builds stay in `build/` / gitignored); it is also attached to each GitHub release. karabas-go takes it from master (cores.json `branch` + `path`).
+- The repo is public since the release (our sources and `src/maximite.kg`).
 
 ## Layout
 

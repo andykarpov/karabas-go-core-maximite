@@ -10,7 +10,7 @@ Colour Maximite (Geoff Graham, 2012: PIC32MX795 на 80 МГц, MMBasic 4.5, 480
 | Karabas Mini | HDMI | HDMI, аналоговый выход (сигма-дельта) |
 | Karabas Mini G | HDMI | HDMI, I2S ЦАП |
 
-Файл ядра `maximite.kg` — один на все три платы. Он выкладывается в релизы GitHub этого репозитория (внутри MMBasic: в git его нет).
+Файл ядра [`src/maximite.kg`](src/maximite.kg) — один на все три платы (он же приложен к релизам GitHub). Внутри MMBasic: он распространяется с разрешения Geoff Graham.
 
 Состояние: проверено на Mini G (экран, клавиатура, полноэкранный редактор, графика и режим 4, диск A: и SD-карта, часы, звук). Сборки для Go и Mini на платах ещё не запускались.
 
@@ -81,7 +81,8 @@ make go mini minig                                     # битстримы и m
 
 ## Лицензии и исходники
 
-- MMBasic и Maximite: © Geoff Graham. Исходников MMBasic в этом репозитории нет.
+- MMBasic и Maximite: © Geoff Graham. MMBasic распространяется в составе `maximite.kg` с его разрешения (2026-11-28, бесплатно и без ограничений). Исходников MMBasic в этом репозитории нет: сборка берёт `MMBasicSource.zip`.
+- Поддержка MMBasic и сообщество: [форум The Back Shed, раздел MMBasic](https://www.thebackshed.com/forum/ViewForum.php?FID=16).
 - Наш код: GPL-3.0 (`LICENSE`).
 - VexRiscv: MIT (`src/rtl/vexriscv/LICENSE`). FatFs R0.15a: © ChaN, лицензия в стиле BSD (`src/mx/fatfs/LICENSE.txt`).
 - Модули платы (`modules/`): karabas-go-modules.
