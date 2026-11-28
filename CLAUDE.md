@@ -10,17 +10,17 @@ A Colour Maximite core for the Karabas Go, Mini and Mini G boards (Xilinx Sparta
 
 MMBasic 4.5 (Geoff Graham) may not be distributed, as source (modified or not) or as objects / .hex, without his written permission. So:
 
-- **No MMBasic text in git**: no copies, no patched files, no diffs. `src/mmb/prep.sh` unpacks the user's local `MMBasicSource.zip` (default `~/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip`, `MMBASIC_ZIP=`) into `build/mmsrc` (gitignored) and applies the build fixes as scripted edits; `src/mmb/fast.py` inserts the optional speed-ups as `#ifdef KG_FAST` blocks, anchored on function signatures.
+- **No MMBasic text in git**: no copies, no patched files, no diffs. `src/mmb/prep.sh` unpacks the user's local `MMBasicSource.zip` (default `~/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip`, `MMBASIC_ZIP=`) into `build/mmsrc` (gitignored) and applies the build fixes as scripted edits; `src/mmb/fast.py` inserts the optional speed-ups as `#ifdef KG_FAST` blocks, located by function name and structure (no MMBasic statements in it).
 - **No binaries with MMBasic inside** in git or in a public release (`build/` only). A public `.kg` needs the author's written permission (the user asks him).
 - The repo is private.
 
 ## Layout
 
 - `src/mmb/`: `prep.sh` (unpack + fixes), `fast.py` (KG_FAST: findline cache, temp-string high-water mark).
-- `src/fw/`: the DOS port of MMBasic (console only) for the host (`build/host*/mmb prog.bas < /dev/null`) and for rv32im (`build/rv32*/mmb.bin`, xPack riscv-none-elf-gcc 15.2.0-1 in `~/opt`). `kg_port.c` = console / timer / single-precision number parsing and sin / cos (XC32 has a 32-bit double), `syscalls.c` = newlib (one read-only .bas file at FILE_BASE). `make` and `make FAST=1`.
+- `src/fw/`: the DOS port of MMBasic (console only) for the host (`build/host*/mmb prog.bas < /dev/null`) and for rv32im (`build/rv32*/mmb.bin`, xPack riscv-none-elf-gcc 15.2.0-1 in `~/opt`). `kg_port.c` = console / timer / single-precision number parsing and sin / cos (FLOAT=1: as a 32-bit double C library), `syscalls.c` = newlib (one read-only .bas file at FILE_BASE). `make`, `make FAST=1`, `make FLOAT=0` (64-bit double) -> build/{host,rv32}[-fast][-dbl].
 - `src/sim/`: `iss` (RV32IM ISS: cache model 1..N ways, time model `cycles = 1.9 instr + 28 per line fill`, TIMER reads the modelled time), `obj_<CPU>/tb_soc` (Verilator VexRiscv on memory models, `make obj_VexRiscv_16k/tb_soc CPU=VexRiscv_16k`), `run_f0.sh` (host = rv32 check + the BM table).
 - `src/rtl/vexriscv/`: pre-generated VexRiscv (MIT): 4K / 4K (core-doom) and 16K / 16K (core-agon).
-- `src/bench/`: BASIC benchmarks (Rugg / Feldman BM1-BM8 own text, `bm_cal.bas` = short version for Verilator).
+- `src/bench/`: BASIC benchmarks (Rugg / Feldman BM1-BM8, own text: `bm_cg.bas` = layout of the 2012 Maximite run, `bm_ln.bas` = classic numbered, `bm_cal.bas` = short for Verilator; `mixed.bas` / `edit.txt` = FAST checks).
 
 ## Rules of the core
 
