@@ -31,7 +31,7 @@ for v in "" -fast -dbl -fast-dbl; do
   for c in "4096 4096 1" "16384 16384 1" "32768 16384 1" "16384 16384 2" "32768 16384 2"; do
     set -- $c
     case "$v" in *dbl) [ "$1 $3" = "16384 1" ] || continue;; esac
-    t=$(./iss ../../build/rv32$v/mmb.bin --org 0x10000000 --file "$B" --icache $1 --dcache $2 --ways $3 --base 1.9 --sdram-line 28 --mhz 75 2>/dev/null | grep '^BM' | awk '{print $2}')
+    t=$(./iss ../../build/rv32$v/mmb.bin --org 0x10000000 --file "$B" --icache $1 --dcache $2 --ways $3 --base 1.9 --sdram-line 28 --mhz 75 2>/dev/null | tr -d '\r' | grep '^BM' | awk '{print $2}')
     case "$v" in "") n=orig;; -fast) n=FAST;; -dbl) n=orig-dbl;; *) n=FAST-dbl;; esac
     row "$n" "$(($1/1024))K/$(($2/1024))K $3w" $t
   done

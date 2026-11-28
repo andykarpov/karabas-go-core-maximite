@@ -3,7 +3,8 @@
 # (the default build is the original code). Places are found by function name and structure only,
 # no MMBasic text is kept here.
 #  1. findline(): a direct-mapped cache line number -> position (the original scans the program byte by byte
-#     from the start at every GOTO / GOSUB / THEN n); emptied in ClearRuntime() (RUN, every edit, NEW, LOAD).
+#     from the start at every GOTO / GOSUB / THEN n); emptied in ClearRuntime() and in every
+#     function that changes the program memory (AddProgramLine, ClearProgram, DELETE, NEW, LOAD, MERGE, CHAIN).
 #  2. ClearTempSpace(): loop to the high-water mark of the temp string table (raised in GetTempSpace()) instead
 #     of the whole table at the end of every statement.
 import re, sys
@@ -61,9 +62,19 @@ cache = NL.join([
     '#endif',
 ])
 s = s[:h.start()] + cache + s[h.end():]
-h = fn_head(s, 'ClearRuntime')
-s = s[:h.end()] + NL + '#ifdef KG_FAST' + NL + '    kg_lc_clear();' + NL + '#endif' + s[h.end():]
+CLR = NL + '#ifdef KG_FAST' + NL + '    { extern void kg_lc_clear(void); kg_lc_clear(); }' + NL + '#endif'
+# empty the cache wherever the program memory changes (and at RUN): no stale position after an edit, DELETE,
+# NEW, LOAD, MERGE, CHAIN (CHAIN keeps running without ClearRuntime)
+for name in ('ClearRuntime', 'AddProgramLine', 'ClearProgram'):
+    h = fn_head(s, name)
+    s = s[:h.end()] + CLR + s[h.end():]
 wr(mm, s)
+cm = d + '/MMBasic/Commands.c'
+s = rd(cm)
+for name in ('cmd_delete', 'cmd_new', 'cmd_load', 'cmd_merge', 'cmd_chain'):
+    h = fn_head(s, name)
+    s = s[:h.end()] + CLR + s[h.end():]
+wr(cm, s)
 
 # 2. temp string high-water mark
 me = d + '/DOS/DOS_Source/Memory.c'
