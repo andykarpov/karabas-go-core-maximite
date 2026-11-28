@@ -341,3 +341,6 @@ Editor, MM_Misc, Timers, Memory, Files, External, Audio, serial, I2C, Onewire, X
 - 2026-11-28 пользователь: «выпускай, а разрешение я сам озабочусь» -> Ф5: Go / Mini (tools/mktops.py из Mini G, как
   core-doom), репозиторий публичный, `maximite.kg` — только ассет релиза GitHub (в git его нет), строка в cores.json
   karabas-go («release»).
+- 2026-11-28 пришло письменное разрешение Geoff Graham (e-mail): использовать и распространять MMBasic бесплатно и
+  без ограничений. Пользователь: `src/maximite.kg` — в git (karabas-go берёт его из master, `branch` + `path`),
+  README / CLAUDE.md обновлены, ссылка на форум The Back Shed; исходники MMBasic в git по-прежнему не кладём.

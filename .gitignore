@@ -4,6 +4,7 @@ src/sim/iss
 src/sim/obj_*
 src/roms/
 src/*.kg
+!src/maximite.kg
 src/xst/
 src/_ngo/
 src/_xmsgs/

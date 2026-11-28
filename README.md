@@ -10,7 +10,7 @@ The Colour Maximite (Geoff Graham, 2012: PIC32MX795 at 80 MHz, MMBasic 4.5, 480 
 | Karabas Mini | HDMI | HDMI, analog output (sigma-delta) |
 | Karabas Mini G | HDMI | HDMI, I2S DAC |
 
-The core file `maximite.kg` is one file for all three boards. It is published as an asset of the GitHub releases of this repository (it has MMBasic inside: it is not in git).
+The core file [`src/maximite.kg`](src/maximite.kg) is one file for all three boards (also attached to the GitHub releases). It has MMBasic inside: it is distributed with the permission of Geoff Graham.
 
 Status: checked on Mini G (the screen, the keyboard, the full-screen editor, the graphics and mode 4, drive A: and the SD card, the clock, the sound). The Go and Mini builds have not been run on a board yet.
 
@@ -81,7 +81,8 @@ Simulation (`src/sim`): `iss` (a fast RV32IM simulator with the video, the drive
 
 ## Licence and sources
 
-- MMBasic and the Maximite: © Geoff Graham. The source of MMBasic is not in this repository.
+- MMBasic and the Maximite: © Geoff Graham. MMBasic is redistributed in `maximite.kg` with his permission (2026-11-28, free of charge and without restrictions). The source of MMBasic is not in this repository: the build takes `MMBasicSource.zip`.
+- MMBasic support and its community: [The Back Shed forum, MMBasic section](https://www.thebackshed.com/forum/ViewForum.php?FID=16).
 - Our code: GPL-3.0 (`LICENSE`).
 - VexRiscv: MIT (`src/rtl/vexriscv/LICENSE`). FatFs R0.15a: © ChaN, BSD-style (`src/mx/fatfs/LICENSE.txt`).
 - The board modules (`modules/`): karabas-go-modules.
