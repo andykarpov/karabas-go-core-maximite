@@ -1,0 +1,16 @@
+== VexRiscv_16k
+plot_rand    instr/op       67  cyc/op      179  CPI 2.67  us@75      2.38  PIC32 est us      1.01-     1.26  ratio 0.42-0.53
+line_100px   instr/op     4570  cyc/op     8266  CPI 1.81  us@75    110.21  PIC32 est us     68.55-    85.69  ratio 0.62-0.78
+box_100x100  instr/op    33977  cyc/op    47602  CPI 1.40  us@75    634.70  PIC32 est us    509.66-   637.07  ratio 0.80-1.00
+cls          instr/op   516269  cyc/op   699846  CPI 1.36  us@75   9331.28  PIC32 est us   7744.03-  9680.04  ratio 0.83-1.04
+char_pix     instr/op     4832  cyc/op     6498  CPI 1.34  us@75     86.64  PIC32 est us     72.48-    90.60  ratio 0.84-1.05
+char_row     instr/op      434  cyc/op      708  CPI 1.63  us@75      9.44  PIC32 est us      6.51-     8.14  ratio 0.69-0.86
+scroll_12    instr/op    77244  cyc/op   322020  CPI 4.17  us@75   4293.60  PIC32 est us   1158.66-  1448.33  ratio 0.27-0.34
+== VexRiscv_16k2wd
+plot_rand    instr/op       67  cyc/op      178  CPI 2.66  us@75      2.38  PIC32 est us      1.01-     1.26  ratio 0.42-0.53
+line_100px   instr/op     4570  cyc/op     7844  CPI 1.72  us@75    104.59  PIC32 est us     68.55-    85.69  ratio 0.66-0.82
+box_100x100  instr/op    33977  cyc/op    47145  CPI 1.39  us@75    628.61  PIC32 est us    509.66-   637.07  ratio 0.81-1.01
+cls          instr/op   516269  cyc/op   659534  CPI 1.28  us@75   8793.79  PIC32 est us   7744.03-  9680.04  ratio 0.88-1.10
+char_pix     instr/op     4832  cyc/op     6481  CPI 1.34  us@75     86.41  PIC32 est us     72.48-    90.60  ratio 0.84-1.05
+char_row     instr/op      434  cyc/op      690  CPI 1.59  us@75      9.20  PIC32 est us      6.51-     8.14  ratio 0.71-0.88
+scroll_12    instr/op    77244  cyc/op   319214  CPI 4.13  us@75   4256.19  PIC32 est us   1158.66-  1448.33  ratio 0.27-0.34

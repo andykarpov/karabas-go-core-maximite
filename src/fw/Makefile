@@ -1,6 +1,7 @@
 # Ф0 bench: MMBasic 4.5 (DOS port, console only) for the host and for rv32 (../sim/iss).
 #   make MMBASIC_ZIP=<path of MMBasicSource.zip>      -> ../../build/host/mmb, ../../build/rv32/mmb.bin
 # FLOAT=0: double math as the DOS port (64-bit double) -> build/*-dbl; FLOAT=1 (default): single precision.
+# NANO=0: full newlib (word-wise memcpy / memset; nano copies byte by byte) -> build/*-full.
 # FAST=1: with the interpreter speed-ups of ../mmb/fast.py (-DKG_FAST) -> build/host-fast, build/rv32-fast.
 # The MMBasic source is never in git: prep.sh unpacks it into ../../build/mmsrc (gitignored).
 MMBASIC_ZIP ?= $(HOME)/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip
@@ -15,7 +16,8 @@ SRC     := $(M)/DOS/DOS_Source/Main.c $(M)/DOS/DOS_Source/DOS_IO.c $(M)/DOS/DOS_
 INC     := -Icompat -I$(M)/MMBasic -I$(M)/DOS/DOS_Source -include compat/kg_port.h
 FLOAT   ?= 1
 FAST    ?= 0
-V       := $(if $(filter 1,$(FAST)),-fast)$(if $(filter 0,$(FLOAT)),-dbl)
+NANO    ?= 1
+V       := $(if $(filter 1,$(FAST)),-fast)$(if $(filter 0,$(FLOAT)),-dbl)$(if $(filter 0,$(NANO)),-full)
 CFLAGS  := $(OPT) -DDOS -funsigned-char $(if $(filter 1,$(FLOAT)),-fsingle-precision-constant -DKG_FLOAT_PARSE -DKG_FLOAT_MATH) $(if $(filter 1,$(FAST)),-DKG_FAST) -w $(INC)
 ABI     := -march=$(ARCH) -mabi=ilp32
 LAYOUT  ?= sdram
@@ -37,7 +39,7 @@ $(BUILD)/host$(V)/mmb: $(M)/.stamp kg_port.c compat/*.h
 $(BUILD)/rv32$(V)/mmb.elf: $(M)/.stamp kg_port.c compat/*.h syscalls.c crt0.S link.ld mmio.h
 	mkdir -p $(dir $@)
 	$(CROSS)gcc $(ABI) $(CFLAGS) -g -DKG_RV32 -I. -ffunction-sections -fdata-sections \
-	  -nostartfiles --specs=nano.specs -u _printf_float -Wl,--gc-sections $(ORGLEN) -T link.ld -Wl,-Map,$(BUILD)/rv32$(V)/mmb.map \
+	  -nostartfiles $(if $(filter 1,$(NANO)),--specs=nano.specs) -u _printf_float -Wl,--gc-sections $(ORGLEN) -T link.ld -Wl,-Map,$(BUILD)/rv32$(V)/mmb.map \
 	  -o $@ crt0.S $(SRC) kg_port.c syscalls.c -lm
 	$(CROSS)size $@
 $(BUILD)/rv32$(V)/mmb.bin: $(BUILD)/rv32$(V)/mmb.elf

@@ -5,7 +5,8 @@ clean:
 	rm -rf iss obj_* obj_*.log
 .PHONY: clean
 
-# Verilator: the VexRiscv variant (4K / 4K, as core-doom) on the memory models; ~1.3 MHz, short programs only
+# Verilator: a VexRiscv variant (CPU=VexRiscv, VexRiscv_16k, VexRiscv_16k2w, VexRiscv_32k2w, VexRiscv_16k2wd) on the
+# memory models; ~1.3 MHz, short programs only
 CPU ?= VexRiscv
 OBJ := obj_$(CPU)
 $(OBJ)/tb_soc: tb_soc.cpp ../rtl/vexriscv/$(CPU).v

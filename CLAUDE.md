@@ -17,9 +17,10 @@ MMBasic 4.5 (Geoff Graham) may not be distributed, as source (modified or not) o
 ## Layout
 
 - `src/mmb/`: `prep.sh` (unpack + fixes), `fast.py` (KG_FAST: findline cache, temp-string high-water mark).
-- `src/fw/`: the DOS port of MMBasic (console only) for the host (`build/host*/mmb prog.bas < /dev/null`) and for rv32im (`build/rv32*/mmb.bin`, xPack riscv-none-elf-gcc 15.2.0-1 in `~/opt`). `kg_port.c` = console / timer / single-precision number parsing and sin / cos (FLOAT=1: as a 32-bit double C library), `syscalls.c` = newlib (one read-only .bas file at FILE_BASE). `make`, `make FAST=1`, `make FLOAT=0` (64-bit double) -> build/{host,rv32}[-fast][-dbl].
+- `src/fw/`: the DOS port of MMBasic (console only) for the host (`build/host*/mmb prog.bas < /dev/null`) and for rv32im (`build/rv32*/mmb.bin`, xPack riscv-none-elf-gcc 15.2.0-1 in `~/opt`). `kg_port.c` = console / timer / single-precision number parsing and sin / cos (FLOAT=1: as a 32-bit double C library), `syscalls.c` = newlib (one read-only .bas file at FILE_BASE). `make`, `make FAST=1`, `make FLOAT=0` (64-bit double), `make NANO=0` (full newlib) -> build/{host,rv32}[-fast][-dbl][-full].
 - `src/sim/`: `iss` (RV32IM ISS: cache model 1..N ways, time model `cycles = 1.9 instr + 28 per line fill`, TIMER reads the modelled time), `obj_<CPU>/tb_soc` (Verilator VexRiscv on memory models, `make obj_VexRiscv_16k/tb_soc CPU=VexRiscv_16k`), `run_f0.sh` (host = rv32 check + the BM table).
-- `src/rtl/vexriscv/`: pre-generated VexRiscv (MIT): 4K / 4K (core-doom) and 16K / 16K (core-agon).
+- `src/rtl/vexriscv/`: pre-generated VexRiscv (MIT): 4K / 4K (core-doom), 16K / 16K (core-agon), and Ф0.3 2-way variants 16k2w / 32k2w / 16k2wd (dynamic branch prediction; the candidate core) from a locally edited generator (README.md); `xst_alone.sh` = XST of one variant.
+- `src/gfx/`: Ф0.3 graphics bench (own primitives on the 480x432 x 3-plane frame in SRAM), `src/sim/run_gfx.sh`.
 - `src/bench/`: BASIC benchmarks (Rugg / Feldman BM1-BM8, own text: `bm_cg.bas` = layout of the 2012 Maximite run, `bm_ln.bas` = classic numbered, `bm_cal.bas` = short for Verilator; `mixed.bas` / `edit.txt` = FAST checks).
 
 ## Rules of the core
