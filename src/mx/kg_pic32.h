@@ -46,8 +46,8 @@ KG_SFR_REGS(KG_SFR_DECL)
 #define FALLING_EDGE_INT 0
 #define RISING_EDGE_INT 0
 #define I2C2 0
-#define I2C_START 0
-#define I2C_STOP 0
+#define I2C_START 1                   /* I2CGetStatus(): the start / stop "done" at once (kg_rtc.c) */
+#define I2C_STOP 4
 #define I2C_SUCCESS 0
 #define NVMCON_WR 0
 #define NVMCON_WREN 0
@@ -123,23 +123,30 @@ KG_SFR_REGS(KG_SFR_DECL)
 #define SYSTEMConfigPerformance KG_NOP
 #define SetClockVars KG_NOP
 #define WritePeriod2 KG_NOP
+/* the I2C bus 2 of the RTC (Main.c ReadRTC / WriteRTC): a DS1307 at 0x68 on the clock registers of the board
+   (kg_rtc.c); the transfers are done at once */
 #define I2CAcknowledgeByte KG_NOP
 #define I2CEnable KG_NOP
 #define I2CReceiverEnable(...) 0
-#define I2CRepeatStart(...) 0
+#define I2CRepeatStart(bus) kg_i2c_start()
 #define I2CSetFrequency(...) 0
-#define I2CStart(...) 0
+#define I2CStart(bus) kg_i2c_start()
 #define I2CStop KG_NOP
-#define I2CSendByte(...) 0
+#define I2CSendByte(bus, b) kg_i2c_send(b)
 #define I2CAcknowledgeHasCompleted(...) 1
 #define I2CBusIsIdle(...) 1
-#define I2CByteWasAcknowledged(...) 0
-#define I2CGetByte(...) 0xff
-#define I2CGetStatus(...) 0
+#define I2CByteWasAcknowledged(bus) kg_i2c_ack()
+#define I2CGetByte(bus) kg_i2c_get()
+#define I2CGetStatus(...) (I2C_START | I2C_STOP)
 #define I2CReceivedDataIsAvailable(...) 1
 #define I2CTransmissionHasCompleted(...) 1
+int kg_i2c_start(void);
+int kg_i2c_send(int b);
+int kg_i2c_ack(void);
+int kg_i2c_get(void);
 #define KVA_TO_PA(v) ((unsigned int)(uintptr_t)(v))
-#define NVMIsError() 0
+#define NVMIsError() kg_nvm_op()       /* the end of FlashWrite: the operation is done here (kg_drivea.c) */
+int kg_nvm_op(void);
 #define ReadEventWDT() 0
 #define min(a, b) ((a) < (b) ? (a) : (b))
 

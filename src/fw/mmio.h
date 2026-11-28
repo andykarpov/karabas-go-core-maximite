@@ -27,5 +27,20 @@
 #define MMIO_VMODE    MMIO_REG(0x54) /* write: bit 0 mode 4 */
 #define MMIO_VCLINE   MMIO_REG(0x58) /* write: CLine as an SRAM byte address, bit 31 = on */
 #define VB_ON         0x80000000u
+/* Ф3 storage and clock (mm_blk.v): slot 0 the SD card image (B:), slot 1 drive A: (drivea.sav); a request moves
+   the sector buffer (512 bytes at MMIO_BLK_BUF) to / from the image */
+#define MMIO_BLK_LBA     MMIO_REG(0x60) /* write: the sector */
+#define MMIO_BLK_CMD     MMIO_REG(0x64) /* write: bit 0 read, bit 1 write, bits 6..4 the slot */
+#define MMIO_BLK_STAT    MMIO_REG(0x68) /* read: bit 0 busy, 1 the last request failed, 2 the mcu asks for a flush */
+#define MMIO_BLK_SIZE(s) MMIO_REG(0x6c + 4 * (s)) /* read: the sectors of the image in slot s (0 = none) */
+#define MMIO_BLK_MOUNTS  MMIO_REG(0x74) /* read: bits 7..0 / 15..8 mounts of slot 0 / 1, bit 16 / 17 write protected */
+#define MMIO_BLK_BK      MMIO_REG(0x78) /* write: ask for the backup RAM file in slot 1, the size in sectors */
+#define MMIO_BLK_FLUSHED MMIO_REG(0x7c) /* write: the answer to the flush (1 done, 2 a write failed) */
+#define MMIO_RTC_A       MMIO_REG(0x80) /* write: the clock register (DS1307: 0 seconds .. 6 year, BCD; 7 control) */
+#define MMIO_RTC         MMIO_REG(0x84) /* read / write: its value */
+#define MMIO_BLK_BUF     ((volatile uint32_t *)0x80000800u)
+#define BLK_BUSY 1u
+#define BLK_ERR  2u
+#define BLK_FLUSH_REQ 4u
 #define FILE_BASE  0x00380000u       /* the .bas file (SRAM), loaded by the sim */
 #define FILE_MAX   0x00080000u

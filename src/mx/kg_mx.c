@@ -6,15 +6,21 @@
      fake pins (start bit, 8 data bits, odd parity, stop bit), so its layouts, function keys and Ctrl-C work.
    - The video: the plane buffers, CLine and the mode of Video.c go to the registers of mm_video at every tick
      (written when they change).
-   - The USB CDC calls of Main.c (kg_usb.h) on the console port; the core timer, interrupts on / off, reset. */
+   - The USB CDC calls of Main.c (kg_usb.h) on the console port; the core timer, interrupts on / off, reset.
+   - Ф3 storage (kg_blk.c, kg_fsio.c, kg_drivea.c): the tick saves drive A:, tells Files.c about a new SD card image
+     (SDCardRemoved: it mounts it again) and sets the card pins of Timers.c / Files.c (SD_CD = no image, SD_WE =
+     write protected). */
 #include <stdint.h>
 #include "kg_pic32.h"
 #include "kg_usb.h"
 #include "MMBasic_Includes.h"
 #include "Hardware_Includes.h"
 #include "mmio.h"
+#include "kg_blk.h"
 
 void T4Interrupt(void);
+void kg_drivea_tick(void);
+void kg_drivea_flush(void);
 void CNInterrupt(void);
 
 /* ------------------------------------------------------------------ interrupts */
@@ -48,6 +54,7 @@ void WriteCoreTimer(unsigned int v) { ReadCoreTimer(); ct_val = v; }
 
 void SoftReset(void) {
     extern void _start(void);
+    kg_drivea_flush();
     __asm__ volatile ("csrc mstatus, 8" ::: "memory");
     MMIO_TEN = 0;
     _start();
@@ -95,6 +102,16 @@ static void video_sync(void) {
     vreg(4, &MMIO_VCLINE, cl ? (VB_ON | (uint32_t)(uintptr_t)cl) : 0);
 }
 
+/* ------------------------------------------------------------------ the SD card image */
+
+static unsigned sd_mounts;
+static void sd_tick(void) {
+    unsigned m = blk_mounts(BLK_SD);
+    if (m != sd_mounts) { sd_mounts = m; SDCardRemoved = true; }   /* another image (or none): mount it again */
+    PORTDbits.RD5 = blk_size(BLK_SD) == 0;                         /* SD_CD: 1 = no card */
+    PORTDbits.RD6 = blk_wp(BLK_SD);                                /* SD_WE: 1 = write protected */
+}
+
 /* ------------------------------------------------------------------ the trap */
 
 static uint32_t next_us;
@@ -105,6 +122,8 @@ void kg_trap(uint32_t cause, uint32_t epc, uint32_t tval) {
         MMIO_TCMP = next_us;
         int b;
         while ((b = (int)MMIO_KBD) >= 0) ps2_byte(b & 0xff);
+        sd_tick();
+        kg_drivea_tick();
         if (t4_on) T4Interrupt();
         video_sync();
         return;
@@ -121,6 +140,9 @@ __attribute__((constructor(102))) static void kg_mx_init(void) {
     extern void kg_trap_entry(void);
     t4_on = 0;
     P_PS2CLK = 1; P_PS2DAT = 1;
+    sd_mounts = blk_mounts(BLK_SD);
+    PORTDbits.RD5 = blk_size(BLK_SD) == 0;
+    PORTDbits.RD6 = blk_wp(BLK_SD);
     __asm__ volatile ("csrw mtvec, %0" :: "r"(kg_trap_entry));
     __asm__ volatile ("csrs mie, %0" :: "r"(1u << 7));       /* MTIE */
     next_us = MMIO_US + TICK_US;

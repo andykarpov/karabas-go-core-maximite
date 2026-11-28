@@ -1,6 +1,6 @@
 /* karabas: the file system interface the Maximite Files.c uses (the calls of Microchip's MDD FSIO, not its
-   code: its licence is for Microchip parts only), implemented by kg_fsio.c on the board's storage.
-   Ф2: no card (MDD_MediaDetect 0); Ф3: the SD card through the firmware. */
+   code: its licence is for Microchip parts only), implemented by kg_fsio.c on FatFs over the SD card image of the
+   firmware (Ф3, slot 0 of mm_blk). */
 #pragma once
 #include "kg_pic32.h"
 #define ATTR_READ_ONLY 0x01

@@ -1,12 +1,12 @@
 {
     "id": "maximite",
     "name": "Colour Maximite",
-    "build": "26112804",
+    "build": "26112805",
     "visible": true,
     "type": "osd",
     "order": 30,
     "eeprom_bank": 255,
-    "rtc_mode": 0,
+    "rtc_mode": 1,
     "roms": [
         {
             "filename": "roms/mmb.bin",
@@ -16,7 +16,7 @@
     "boards": {
         "minig": {
             "link": 2,
-            "build": "26112804",
+            "build": "26112805",
             "bitstream": "karabas_minig.bin"
         }
     },
@@ -26,6 +26,20 @@
             "name": "Reset",
             "hotkey": "F12",
             "index": 0
+        },
+        {
+            "type": "F",
+            "name": "SD card",
+            "slot": 0,
+            "exts": [
+                "img"
+            ],
+            "dir": "/maximite",
+            "file": "/maximite/sd.img"
         }
-    ]
+    ],
+    "loader": {
+        "dir": "/maximite",
+        "save_name": "drivea"
+    }
 }

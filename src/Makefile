@@ -2,7 +2,7 @@
 #
 #   make minig           a board: <board>-xst (.ngc), <board>-impl (.bin), <board>-core (.kg)
 #   make minig-report    LUTs, slices, block RAMs and the timing result of the last build
-#   make rom             the program ROM of the .kg (roms/mmb.bin from src/fw: MMBasic inside, never in git)
+#   make rom             the program ROM of the .kg (roms/mmb.bin from src/mx, the Maximite port: MMBasic inside, never in git)
 #   the VexRiscv variant: the rtl/vexriscv line of karabas_<board>.prj (Ф1: VexRiscv_16k2wd or VexRiscv_32k2w)
 #   make clean           the intermediate files (not the .bin / .kg files)
 #
@@ -35,7 +35,7 @@ all: $(BOARDS)
 prj_src = $(shell sed -n 's/^[a-z]* work "\(.*\)"/\1/p' $(1) 2>/dev/null)
 
 rom:
-	$(MAKE) -C fw rom
+	$(MAKE) -C mx rom
 
 define board
 SRC_$(1) := $$(call prj_src,karabas_$(1).prj)
