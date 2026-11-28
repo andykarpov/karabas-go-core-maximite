@@ -12,7 +12,8 @@
  Memory: the program (the ROM of the .kg) in the SDRAM, the frame (480 x 432, 3 planes) in the SRAM.
  Video: mm_video (in the middle of 640 x 480, syncs and de always, the hardware scroll), the OSD of link
  v2 over it, HDMI. Syncs negative.
- Console: port 0 of kg_mcu2 (the USB serial) <-> mm_soc; the keyboard: PS/2 set 2 bytes of kg_mcu2.
+ Console: port 0 of kg_mcu2 (the USB serial) <-> mm_soc; the keyboard: the PS/2 set 2 bytes of kg_mcu2
+ (PS2_KIND 0; the XT bytes of each key, kind 1, are dropped).
  The base set of the board: the ADC (PCM1808: the line in and the SAM2695) -> PCM5102 and HDMI (48 kHz),
  the peaks of the mix to the mcu (AUX), MIDI_TX idle (1: the Maximite has no MIDI), FT_CLK_OUT 8.33 MHz.
  The Maximite has no tape: TAPE_OUT 0, no tape monitor.
@@ -177,7 +178,7 @@ assign MCU_IO[0] = 1'bz;
 assign MCU_IO[5:2] = 4'bzzzz;
 
 wire [7:0] ps2_code;
-wire ps2_wr;
+wire ps2_kind, ps2_wr;
 wire [1:0] ld_kind;
 wire [7:0] ld_data;
 wire [31:0] ld_addr;
@@ -229,7 +230,7 @@ kg_mcu2 #(
 	.BUSY(), .BTNS(), .RELOAD_REQ(1'b0), .RELOAD_CORE(8'd0),
 
 	.KBD(), .KBD_WR(),
-	.PS2_CODE(ps2_code), .PS2_KIND(), .PS2_WR(ps2_wr),
+	.PS2_CODE(ps2_code), .PS2_KIND(ps2_kind), .PS2_WR(ps2_wr),
 	.MS_X(), .MS_Y(), .MS_Z(), .MS_B(), .MS_WR(),
 	.JOY_L(), .JOY_R(), .JOY_WR(),
 	.PS2_CMD(16'h0000), .PS2_CMD_WR(1'b0),
@@ -288,7 +289,7 @@ mm_soc soc (
 	.clk(clk_sys),
 	.reset(areset | sw_reset),
 	.ld_kind(ld_kind), .ld_active(ld_active), .ld_addr(ld_addr), .ld_data(ld_data), .ld_wr(ld_wr), .ld_ready(ld_ready),
-	.ps2_code(ps2_code), .ps2_wr(ps2_wr), .sw({ 24'd0, sw }),
+	.ps2_code(ps2_code), .ps2_wr(ps2_wr & ~ps2_kind), .sw({ 24'd0, sw }),   // set 2 bytes only (the firmware sends XT bytes too)
 	.con_in_data(port_out_data[7:0]), .con_in_wr(port_out_wr[0]), .con_in_ready(con_in_ready),
 	.con_out_data(con_out_data), .con_out_wr(con_out_wr), .con_out_full(port_in_full[0]),
 	.vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa), .vid_wd(vid_wd),
