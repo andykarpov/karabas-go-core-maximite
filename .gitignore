@@ -2,3 +2,5 @@ build/
 *.o
 src/sim/iss
 src/sim/obj_*
+src/roms/
+src/*.kg

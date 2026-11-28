@@ -7,6 +7,7 @@
 //
 // usage: iss <mmb.bin> --org A --file prog.bas [--stdin file] [--mhz 75] [--base 1.5] [--sdram-line 28]
 //            [--sram-line 34] [--icache B] [--dcache B] [--ways W] [--max Minstr] [--prof file]
+//            [--shot f.ppm: the board frame (480x432, 3 planes at SRAM 0, VSCROLL) at the end]
 // prints at the end: "END instr N cycles C ms T im_sram im_sdram dm_sram dm_sdram st_sram st_sdram"
 #include <cstdio>
 #include <cstdlib>
@@ -45,7 +46,8 @@ int main(int argc, char **argv) {
     uint64_t max_instr = 20000ull * 1000 * 1000;
     uint32_t icb = 4096, dcb = 4096, org = SDRAM_BASE, ways = 1;
     double mhz = 75, base = 1.5, line_sd = 28, line_sr = 34, stc = 0;
-    const char *file = 0, *in_path = 0;
+    const char *file = 0, *in_path = 0, *shot = 0;
+    uint32_t vscroll = 0;
     FILE *prof = 0;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--max")) max_instr = strtoull(argv[++i], 0, 10) * 1000000ull;
@@ -61,6 +63,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--sram-line")) line_sr = atof(argv[++i]);
         else if (!strcmp(argv[i], "--st")) stc = atof(argv[++i]);
         else if (!strcmp(argv[i], "--prof")) prof = fopen(argv[++i], "w");
+        else if (!strcmp(argv[i], "--shot")) shot = argv[++i];
     }
     int reg;
     FILE *f = fopen(argv[1], "rb");
@@ -99,6 +102,9 @@ int main(int argc, char **argv) {
             case 0x1c: return (uint32_t)(uint64_t)(cycles() / (mhz * 1000.0));
             case 0x20: return file_size;
             case 0x24: return in_pos < input.size() ? (uint8_t)input[in_pos++] : 0xffffffffu;
+            case 0x28: return in_pos < input.size() ? 2u : 0u;     // board STAT: console input waiting
+            case 0x2c: return 0xffffffffu;                          // board KBD: no keyboard
+            case 0x40: return (uint32_t)(uint64_t)(cycles() / mhz);  // US
             }
             return 0;
         }
@@ -117,6 +123,7 @@ int main(int argc, char **argv) {
                 printf("\nMARK instr %llu ms %.3f\n", (unsigned long long)ninstr, cycles() / (mhz * 1000.0));
             }
             else if (o == 0x08) { exit_code = (int)v; done = true; }
+            else if (o == 0x30) vscroll = v % 432;
             return;
         }
         uint8_t *p = host(a, reg);
@@ -235,6 +242,15 @@ int main(int argc, char **argv) {
     }
     fflush(stdout);
     if (prof) fclose(prof);
+    if (shot) {   // the board frame (mm_video.v): 480x432, planes R / G / B at SRAM 0 (25920 bytes each), VSCROLL
+        FILE *pp = fopen(shot, "wb");
+        fprintf(pp, "P6 480 432 255\n");
+        for (int y = 0; y < 432; y++) for (int x = 0; x < 480; x++) {
+            uint32_t l = (y + vscroll) % 432, o = l * 60 + (x >> 5) * 4, b = 31 - (x & 31);
+            for (int p = 0; p < 3; p++) { uint32_t w; memcpy(&w, &sram[p * 25920 + o], 4); fputc((w >> b) & 1 ? 255 : 0, pp); }
+        }
+        fclose(pp);
+    }
     tot.instr = ninstr;
     fprintf(stderr, "END instr %llu cycles %.0f ms %.3f exit %d%s im %llu/%llu dm %llu/%llu st %llu/%llu (sram/sdram) I$ %u D$ %u\n",
            (unsigned long long)ninstr, cycles(), cycles() / (mhz * 1000.0), exit_code, done ? "" : " (max)",
