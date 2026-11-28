@@ -1,0 +1,10 @@
+orig   VexRiscv         model   49289260  verilator   49097221  verilator/model 0.996
+orig   VexRiscv_16k     model   34497544  verilator   34109374  verilator/model 0.989
+orig   VexRiscv_16k2w   model   30236823  verilator   29900432  verilator/model 0.989
+orig   VexRiscv_32k2w   model   27846522  verilator   27160128  verilator/model 0.975
+orig   VexRiscv_16k2wd  model   30236823  verilator   26591144  verilator/model 0.879
+-fast  VexRiscv         model   39303063  verilator   39287179  verilator/model 1.000
+-fast  VexRiscv_16k     model   24652953  verilator   24401169  verilator/model 0.990
+-fast  VexRiscv_16k2w   model   20374608  verilator   19733212  verilator/model 0.969
+-fast  VexRiscv_32k2w   model   18499270  verilator   17739953  verilator/model 0.959
+-fast  VexRiscv_16k2wd  model   20374608  verilator   18610444  verilator/model 0.913
