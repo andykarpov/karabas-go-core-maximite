@@ -202,13 +202,24 @@ wire con_in_ready, con_out_wr;
 wire [7:0] con_out_data;
 wire [23:0] matrix_cmd;
 wire matrix_cmd_wr;
+// the storage and the clock of mm_soc (mm_blk): slot 0 the SD card (B:), slot 1 drive A: (drivea.sav)
+wire [7:0] sdc_img_mounted, img_wp, sdc_rd, sdc_wr, img_flush, sdc_byte_in_data, sdc_byte_out_data, bk_result;
+wire [7:0] rtc_a, rtc_di, rtc_do;
+wire [63:0] sdc_img_size;
+wire [31:0] sdc_sector, bk_size;
+wire [8:0] sdc_byte_addr;
+wire sdc_busy, sdc_done, sdc_error, sdc_byte_in_strobe, bk_mount, bk_flushed, rtc_cs;
 
 kg_mcu2 #(
 	.SW_N(1),
 	.CS_FILTER(3),
-	.CAPS(16'h0010),     // bit 4: the core drives LD_READY
+	.CAPS(16'h0012),     // bit 4: the core drives LD_READY; bit 1: backup RAM (drive A: flushed before another core)
 	.ENABLE_OSD(1),
-	.ENABLE_IMG(0),
+	.ENABLE_IMG(1),      // slot 0 the SD card image, slot 1 drivea.sav (mm_blk)
+	.IMG_OUT_LATENCY(2), // the sector buffer of mm_blk
+	.ENABLE_RTC(1),      // the DS1307 registers (core.json rtc_mode 1)
+	.RTC_SEND_LIMIT(64),
+	.RTC_COALESCE(1),
 	.ENABLE_PORTS(4'b0001), // port 0: the USB serial = the console
 	.PORT_IN_AW(8),      // 256 bytes to the host (a LIST goes out at the CPU's pace)
 	.ENABLE_AUX(1),      // MATRIX_CMD: the audio peaks; DEBUG_*: the state of the core
@@ -242,17 +253,18 @@ kg_mcu2 #(
 	.OSD_FG(osd_fg), .OSD_BG(osd_bg), .OSD_ALPHA(osd_alpha), .OSD_PX(osd_px), .OSD_PY(osd_py),
 	.OSD_PW(osd_pw), .OSD_PH(osd_ph), .OSD_PLACE(osd_place), .OSD_ZOOM(osd_zoom),
 
-	.SDC_IMG_MOUNTED(), .SDC_IMG_SIZE(), .SDC_RD(8'd0), .SDC_WR(8'd0),
-	.SDC_SECTOR(32'd0), .SDC_BUSY(), .SDC_DONE(), .SDC_ERROR(), .SDC_SLOT(),
-	.SDC_BYTE_IN_STROBE(), .SDC_BYTE_ADDR(), .SDC_BYTE_IN_DATA(),
-	.SDC_BYTE_OUT_DATA(8'd0), .IMG_WP(), .IMG_PHYS_WR(), .IMG_PHYS(), .IMG_FLUSH(), .FDD_CHNG_WR(), .FDD_CHNG(),
-	.BK_MOUNT(), .BK_FLUSHED(), .BK_SLOT(3'd0), .BK_SIZE(), .BK_KIND(), .BK_RESULT(),
+	.SDC_IMG_MOUNTED(sdc_img_mounted), .SDC_IMG_SIZE(sdc_img_size), .SDC_RD(sdc_rd), .SDC_WR(sdc_wr),
+	.SDC_SECTOR(sdc_sector), .SDC_BUSY(sdc_busy), .SDC_DONE(sdc_done), .SDC_ERROR(sdc_error), .SDC_SLOT(),
+	.SDC_BYTE_IN_STROBE(sdc_byte_in_strobe), .SDC_BYTE_ADDR(sdc_byte_addr), .SDC_BYTE_IN_DATA(sdc_byte_in_data),
+	.SDC_BYTE_OUT_DATA(sdc_byte_out_data), .IMG_WP(img_wp), .IMG_PHYS_WR(), .IMG_PHYS(), .IMG_FLUSH(img_flush),
+	.FDD_CHNG_WR(), .FDD_CHNG(),
+	.BK_MOUNT(bk_mount), .BK_FLUSHED(bk_flushed), .BK_SLOT(3'd1), .BK_SIZE(bk_size), .BK_KIND(8'd0), .BK_RESULT(bk_result),
 	.FDD_CHNG_REQ(1'b0), .FDD_CHNG_DS(2'd0), .IMG_ACTIVE(),
 	.PORT_OUT_DATA(port_out_data), .PORT_OUT_WR(port_out_wr), .PORT_OUT_READY({ 3'b111, con_in_ready }),
 	.PORT_IN_DATA({ 24'd0, con_out_data }), .PORT_IN_WR({ 3'd0, con_out_wr }),
 	.PORT_CFG(128'd0), .PORT_IN_FULL(port_in_full), .PORT_STAT(), .PORT_STAT_WR(),
-	.RTC_A(8'd0), .RTC_DI(8'd0), .RTC_CS(1'b0), .RTC_WR_N(1'b1), .MATRIX_CMD(matrix_cmd), .MATRIX_CMD_WR(matrix_cmd_wr),
-	.DEBUG_ADDR(dbg_addr), .DEBUG_DATA(dbg_data), .RTC_DO(),
+	.RTC_A(rtc_a), .RTC_DI(rtc_di), .RTC_CS(rtc_cs), .RTC_WR_N(~rtc_cs), .MATRIX_CMD(matrix_cmd), .MATRIX_CMD_WR(matrix_cmd_wr),
+	.DEBUG_ADDR(dbg_addr), .DEBUG_DATA(dbg_data), .RTC_DO(rtc_do),
 
 	.FT_SPI_ON(ft_spi_on), .FT_VGA_ON(), .FT_RESET(), .FT_SCK(), .FT_MOSI(ft_mosi), .FT_MISO(FT_SPI_MISO),
 	.FT_CS_N(ft_cs_n),
@@ -298,6 +310,11 @@ mm_soc soc (
 	.vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa), .vid_wd(vid_wd),
 	.vid_busy(vid_busy), .vscroll(vscroll), .vbase_r(vbase_r), .vbase_g(vbase_g), .vbase_b(vbase_b),
 	.vmode4(vmode4), .vcline(vcline),
+	.sdc_img_mounted(sdc_img_mounted), .sdc_img_size(sdc_img_size), .img_wp(img_wp), .sdc_rd(sdc_rd), .sdc_wr(sdc_wr),
+	.sdc_sector(sdc_sector), .sdc_busy(sdc_busy), .sdc_done(sdc_done), .sdc_error(sdc_error),
+	.sdc_byte_in_strobe(sdc_byte_in_strobe), .sdc_byte_addr(sdc_byte_addr), .sdc_byte_in_data(sdc_byte_in_data),
+	.sdc_byte_out_data(sdc_byte_out_data), .img_flush(img_flush), .bk_mount(bk_mount), .bk_size(bk_size),
+	.bk_flushed(bk_flushed), .bk_result(bk_result), .rtc_a(rtc_a), .rtc_di(rtc_di), .rtc_cs(rtc_cs), .rtc_do(rtc_do),
 	.dbg_exit(dbg_exit), .cpu_run(cpu_run),
 	.sdr_a(SDR_A), .sdr_ba(SDR_BA), .sdr_dq_i(SDR_DQ), .sdr_dq_o(sdr_dq_o), .sdr_dq_oe_n(sdr_dq_oe_n),
 	.sdr_dqm(SDR_DQM), .sdr_ras_n(SDR_RAS_N), .sdr_cas_n(SDR_CAS_N), .sdr_we_n(SDR_WE_N),

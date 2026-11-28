@@ -17,7 +17,8 @@ $(OBJ)/tb_soc: tb_soc.cpp ../rtl/vexriscv/$(CPU).v
 # Ф1: the SoC RTL (mm_tb = mm_soc + mm_video) on the pin models of the SDRAM / SRAM: obj_rtl/tb_rtl (CORE = the VexRiscv variant)
 CORE ?= VexRiscv_16k2wd
 MODS := ../../modules/rtl
-RTL := mm_tb.v ../rtl/mm_soc.v ../rtl/mm_sdram.v ../rtl/mm_sram.v ../rtl/mm_video.v ../rtl/vexriscv/$(CORE).v $(MODS)/ctl/kg_sync.v $(MODS)/mem/kg_sdpram.v
+RTL := mm_tb.v ../rtl/mm_soc.v ../rtl/mm_blk.v ../rtl/mm_sdram.v ../rtl/mm_sram.v ../rtl/mm_video.v ../rtl/vexriscv/$(CORE).v \
+       $(MODS)/ctl/kg_sync.v $(MODS)/mem/kg_sdpram.v $(MODS)/mem/kg_tdpram.v
 obj_rtl_$(CORE)/tb_rtl: tb_rtl.cpp $(RTL)
 	verilator --cc --exe --build -j 3 -O3 -Wno-fatal -Wno-lint -Wno-style -Wno-MULTIDRIVEN \
 	  --top-module mm_tb -Mdir obj_rtl_$(CORE) -o tb_rtl \

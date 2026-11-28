@@ -26,6 +26,8 @@
      44 W  TCMP: the timer interrupt (VexRiscv timerInterrupt, level) is on while TEN and US - TCMP >= 0
      48 W  TEN: bit 0
      50 R  SW: the OSD switches (kg_mcu2 SW[31:0])
+     60..84    the storage and the clock (mm_blk.v): LBA, CMD, STAT, SIZE0 / 1, MOUNTS, BK, FLUSHED, RTC_A, RTC
+   0x80000800 the sector buffer of mm_blk (512 bytes; a read takes a clock more)
  Instruction fetch: the SDRAM only (the program). The I and D buses share the SDRAM (D first), the
  owner keeps it to the last ack of its transaction (CTI 010 = more beats).
 
@@ -79,6 +81,30 @@ module mm_soc #(
 	output reg [22:0] vcline = 23'd0,
 
 	// debug
+	// storage and clock: kg_mcu2 IMG / RTC (mm_blk.v)
+	input wire [7:0] sdc_img_mounted,
+	input wire [63:0] sdc_img_size,
+	input wire [7:0] img_wp,
+	output wire [7:0] sdc_rd,
+	output wire [7:0] sdc_wr,
+	output wire [31:0] sdc_sector,
+	input wire sdc_busy,
+	input wire sdc_done,
+	input wire sdc_error,
+	input wire sdc_byte_in_strobe,
+	input wire [8:0] sdc_byte_addr,
+	input wire [7:0] sdc_byte_in_data,
+	output wire [7:0] sdc_byte_out_data,
+	input wire [7:0] img_flush,
+	output wire bk_mount,
+	output wire [31:0] bk_size,
+	output wire bk_flushed,
+	output wire [7:0] bk_result,
+	output wire [7:0] rtc_a,
+	output wire [7:0] rtc_di,
+	output wire rtc_cs,
+	input wire [7:0] rtc_do,
+
 	output reg [8:0] dbg_exit = 9'd0,
 	output wire cpu_run,
 
@@ -245,7 +271,21 @@ wire [7:0] io_off = { d_adr[5:0], 2'b00 };
 reg [31:0] us = 32'd0, tcmp = 32'd0;
 reg [6:0] us_div = 7'd0;
 reg ten = 1'b0;
-wire io_go = d_req && d_io && !io_ack && !cpu_reset;
+reg buf_wait = 1'b0;                        // a read of the sector buffer: its word a clock later
+wire io_go = d_req && d_io && !io_ack && !buf_wait && !cpu_reset;
+wire io_buf = d_adr[9];                     // 0x80000800
+wire [31:0] blk_rd, buf_q;
+mm_blk blk (
+	.clk(clk),
+	.reg_wr(io_go && d_we && !io_buf), .reg_off(io_off), .reg_wd(d_dat_o), .reg_rd(blk_rd),
+	.buf_en(io_go && io_buf), .buf_we(d_we ? d_sel : 4'b0000), .buf_a(d_adr[6:0]), .buf_wd(d_dat_o), .buf_q(buf_q),
+	.sdc_img_mounted(sdc_img_mounted), .sdc_img_size(sdc_img_size), .img_wp(img_wp), .sdc_rd(sdc_rd),
+	.sdc_wr(sdc_wr), .sdc_sector(sdc_sector), .sdc_busy(sdc_busy), .sdc_done(sdc_done), .sdc_error(sdc_error),
+	.sdc_byte_in_strobe(sdc_byte_in_strobe), .sdc_byte_addr(sdc_byte_addr), .sdc_byte_in_data(sdc_byte_in_data),
+	.sdc_byte_out_data(sdc_byte_out_data), .img_flush(img_flush), .bk_mount(bk_mount), .bk_size(bk_size),
+	.bk_flushed(bk_flushed), .bk_result(bk_result),
+	.rtc_a(rtc_a), .rtc_di(rtc_di), .rtc_cs(rtc_cs), .rtc_do(rtc_do)
+);
 
 always @(posedge clk) begin
 	io_ack <= 1'b0;
@@ -279,7 +319,12 @@ always @(posedge clk) begin
 		kbd_w <= kbd_w + 4'd1;
 	end
 
-	if (io_go) begin
+	buf_wait <= 1'b0;
+	if (buf_wait) begin io_ack <= 1'b1; io_dat <= buf_q; end
+	if (io_go && io_buf) begin
+		if (d_we) io_ack <= 1'b1;
+		else buf_wait <= 1'b1;
+	end else if (io_go) begin
 		io_ack <= 1'b1;
 		if (d_we) begin
 			case (io_off)
@@ -306,7 +351,7 @@ always @(posedge clk) begin
 				       else begin io_dat <= { 24'd0, kbd_mem[kbd_r] }; kbd_r <= kbd_r + 4'd1; end
 				8'h40: io_dat <= us;
 				8'h50: io_dat <= sw;
-				default: io_dat <= 32'd0;
+				default: io_dat <= blk_rd;
 			endcase
 		end
 	end

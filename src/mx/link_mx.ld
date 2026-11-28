@@ -15,6 +15,8 @@ SECTIONS
     .data : ALIGN(8) { __data_start = .; *(.data .data.*) __global_pointer$ = . + 0x800; *(.sdata .sdata.*) . = ALIGN(8); __data_end = .; } > RAM
     .bss (NOLOAD) : ALIGN(8) { __bss_start = .; *(.sbss .sbss.*) *(.bss .bss.*) *(COMMON) . = ALIGN(8); __bss_end = .; } > RAM
     .data_save (NOLOAD) : ALIGN(8) { __data_save = .; . += __data_end - __data_start; } > RAM
+    /* drive A: (the array Flash of Files.c: the flash pages of the Maximite), kept in drivea.sav (kg_drivea.c) */
+    .nvm (NOLOAD) : ALIGN(4096) { __nvm_start = .; KEEP(*(.nvm)) . = ALIGN(512); __nvm_end = .; } > RAM
     __heap_start = .;
     __stack_top = ORIGIN(RAM) + LENGTH(RAM);
     __heap_end = __stack_top - STACK_SIZE;

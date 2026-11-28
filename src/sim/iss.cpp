@@ -8,6 +8,8 @@
 // usage: iss <mmb.bin> --org A --file prog.bas [--stdin file] [--mhz 75] [--base 1.5] [--sdram-line 28]
 //            [--sram-line 34] [--icache B] [--dcache B] [--ways W] [--max Minstr] [--prof file]
 //            [--shot f.ppm: the board frame (480x432, 3 planes at SRAM 0, VSCROLL) at the end]
+//            [--sd img: the SD card image (slot 0 of mm_blk)] [--drivea file: the backup RAM file of slot 1, made
+//            (zeros) at the size the core asks for] [--rtc YYMMDDhhmmss: the DS1307 registers, else the host time]
 // prints at the end: "END instr N cycles C ms T im_sram im_sdram dm_sram dm_sdram st_sram st_sdram"
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +17,7 @@
 #include <cstdint>
 #include <vector>
 #include <string>
+#include <ctime>
 
 static const uint32_t SRAM_SIZE = 4u << 20, SDRAM_BASE = 0x10000000u, SDRAM_SIZE = 32u << 20, FILE_BASE = 0x00380000u;
 static std::vector<uint8_t> sram(SRAM_SIZE + 8), sdram(SDRAM_SIZE + 8);
@@ -47,6 +50,7 @@ int main(int argc, char **argv) {
     uint32_t icb = 4096, dcb = 4096, org = SDRAM_BASE, ways = 1;
     double mhz = 75, base = 1.5, line_sd = 28, line_sr = 34, stc = 0;
     const char *file = 0, *in_path = 0, *shot = 0;
+    const char *sd_path = nullptr, *da_path = nullptr, *rtc_set = nullptr;
     uint32_t vscroll = 0, vbase[3] = {0, 0, 0}, vmode = 0, vcline = 0, tcmp = 0;
     bool ten = false;
     uint64_t n_irq = 0;
@@ -66,6 +70,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--st")) stc = atof(argv[++i]);
         else if (!strcmp(argv[i], "--prof")) prof = fopen(argv[++i], "w");
         else if (!strcmp(argv[i], "--shot")) shot = argv[++i];
+        else if (!strcmp(argv[i], "--sd")) sd_path = argv[++i];
+        else if (!strcmp(argv[i], "--drivea")) da_path = argv[++i];
+        else if (!strcmp(argv[i], "--rtc")) rtc_set = argv[++i];
     }
     int reg;
     FILE *f = fopen(argv[1], "rb");
@@ -82,7 +89,31 @@ int main(int argc, char **argv) {
     std::string input;
     if (in_path) { FILE *q = fopen(in_path, "rb"); if (!q) { perror(in_path); return 2; } int c; while ((c = fgetc(q)) != EOF) input += (char)c; fclose(q); }
     size_t in_pos = 0;
-    bool prompt = false; int last_out = 0;   // the input is given after the first prompt "> " (Ф2: the Maximite
+    // the storage of mm_blk (requests done at once) and the clock registers (DS1307, BCD)
+    FILE *img[2] = { nullptr, nullptr };
+    uint32_t img_size[2] = { 0, 0 }, img_cnt[2] = { 0, 0 }, blk_lba = 0, blk_err = 0;
+    uint8_t blk_buf[512] = { 0 }, rtc[64] = { 0 }, rtc_a = 0;
+    auto img_open = [&](int s, const char *path, uint32_t want) {
+        static const uint8_t z[512] = { 0 };
+        FILE *q = fopen(path, "r+b");
+        if (!q && want) q = fopen(path, "w+b");
+        if (!q) { img_size[s] = 0; img_cnt[s]++; return; }
+        fseek(q, 0, SEEK_END); long sz = ftell(q);
+        if (want && (uint32_t)(sz / 512) < want) { for (long i = sz / 512; i < (long)want; i++) fwrite(z, 1, 512, q); fflush(q); sz = (long)want * 512; }
+        img[s] = q; img_size[s] = (uint32_t)(sz / 512); img_cnt[s]++;
+    };
+    if (sd_path) img_open(0, sd_path, 0);
+    {
+        int v[6];
+        if (!(rtc_set && sscanf(rtc_set, "%2d%2d%2d%2d%2d%2d", &v[0], &v[1], &v[2], &v[3], &v[4], &v[5]) == 6)) {
+            time_t t = time(nullptr); struct tm *tm = localtime(&t);
+            v[0] = tm->tm_year % 100; v[1] = tm->tm_mon + 1; v[2] = tm->tm_mday; v[3] = tm->tm_hour; v[4] = tm->tm_min; v[5] = tm->tm_sec;
+        }
+        auto bcd = [](int x) { return (uint8_t)(((x / 10) << 4) | (x % 10)); };
+        rtc[0] = bcd(v[5]); rtc[1] = bcd(v[4]); rtc[2] = bcd(v[3]); rtc[3] = 1; rtc[4] = bcd(v[2]); rtc[5] = bcd(v[1]); rtc[6] = bcd(v[0]);
+    }
+    bool prompt = false; int last_out = 0; double prompt_ms = 0;   // Ф3: the line 20 ms after the prompt (the error
+                                             // return of a command, FILES: the Maximite empties its queue after "> ")   // the input is given after the first prompt "> " (Ф2: the Maximite
                                              // empties its keyboard queue at the start)
     Cache ic, dc; ic.init(icb, ways); dc.init(dcb, ways);
     uint32_t x[32] = {0}, pc = org;
@@ -100,13 +131,19 @@ int main(int argc, char **argv) {
         exit(3);
     };
     auto ld = [&](uint32_t a, int sz) -> uint32_t {
+        if ((a & 0x80000e00u) == 0x80000800u) { uint32_t v = 0; memcpy(&v, &blk_buf[a & 0x1fc], 4); return sz == 4 ? v : (v >> ((a & 3) * 8)) & (sz == 1 ? 0xffu : 0xffffu); }
         if (a & 0x80000000u) {
             switch (a & 0xff) {
+            case 0x68: return blk_err << 1;
+            case 0x6c: return img_size[0];
+            case 0x70: return img_size[1];
+            case 0x74: return (img_cnt[0] & 0xff) | ((img_cnt[1] & 0xff) << 8);
+            case 0x84: return rtc[rtc_a & 63];
             case 0x0c: return (uint32_t)(uint64_t)cycles();
             case 0x1c: return (uint32_t)(uint64_t)(cycles() / (mhz * 1000.0));
             case 0x20: return file_size;
-            case 0x24: if (prompt && in_pos < input.size()) { uint8_t c = (uint8_t)input[in_pos++]; if (c == '\r' || c == '\n') prompt = false; return c; } return 0xffffffffu;   // a line per prompt
-            case 0x28: return (prompt && in_pos < input.size()) ? 2u : 0u;     // board STAT: console input waiting
+            case 0x24: if (prompt && in_pos < input.size() && cycles() / (mhz * 1000.0) - prompt_ms >= 20) { uint8_t c = (uint8_t)input[in_pos++]; if (c == '\r' || c == '\n') prompt = false; return c; } return 0xffffffffu;   // a line per prompt
+            case 0x28: return (prompt && in_pos < input.size() && cycles() / (mhz * 1000.0) - prompt_ms >= 20) ? 2u : 0u;     // board STAT: console input waiting
             case 0x2c: return 0xffffffffu;                          // board KBD: no keyboard
             case 0x40: return (uint32_t)(uint64_t)(cycles() / mhz);  // US
             }
@@ -120,9 +157,23 @@ int main(int argc, char **argv) {
         return v;
     };
     auto st = [&](uint32_t a, uint32_t v, int sz) {
+        if ((a & 0x80000e00u) == 0x80000800u) { memcpy(&blk_buf[a & 0x1ff], &v, sz); return; }
         if (a & 0x80000000u) {
             uint32_t o = a & 0xff;
-            if (o == 0x00) { putchar((char)v); if (last_out == '>' && (char)v == ' ') prompt = true; last_out = (char)v; }
+            if (o == 0x60) blk_lba = v;
+            else if (o == 0x64) {
+                int s = (v >> 4) & 7;
+                blk_err = 1;
+                if (s < 2 && img[s] && blk_lba < img_size[s] && fseek(img[s], (long)blk_lba * 512, SEEK_SET) == 0) {
+                    if (v & 1) { if (fread(blk_buf, 1, 512, img[s]) == 512) blk_err = 0; }
+                    else if (v & 2) { if (fwrite(blk_buf, 1, 512, img[s]) == 512) { fflush(img[s]); blk_err = 0; } }
+                }
+                if (blk_err && (v & 1)) memset(blk_buf, 0, 512);
+            }
+            else if (o == 0x78) { if (img[1]) { fclose(img[1]); img[1] = nullptr; } if (da_path) img_open(1, da_path, v & 0xffffff); else img_cnt[1]++; }
+            else if (o == 0x80) rtc_a = (uint8_t)v;
+            else if (o == 0x84) rtc[rtc_a & 63] = (uint8_t)v;
+            if (o == 0x00) { putchar((char)v); if (last_out == '>' && (char)v == ' ') { prompt = true; prompt_ms = cycles() / (mhz * 1000.0); } last_out = (char)v; }
             else if (o == 0x04) {
                 printf("\nMARK instr %llu ms %.3f\n", (unsigned long long)ninstr, cycles() / (mhz * 1000.0));
             }
