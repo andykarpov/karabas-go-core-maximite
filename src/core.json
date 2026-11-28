@@ -1,7 +1,7 @@
 {
     "id": "maximite",
     "name": "Colour Maximite",
-    "build": "26112806",
+    "build": "26112807",
     "visible": true,
     "type": "osd",
     "order": 30,
@@ -14,9 +14,19 @@
         }
     ],
     "boards": {
+        "go": {
+            "link": 2,
+            "build": "26112807",
+            "bitstream": "karabas_go.bin"
+        },
+        "mini": {
+            "link": 2,
+            "build": "26112807",
+            "bitstream": "karabas_mini.bin"
+        },
         "minig": {
             "link": 2,
-            "build": "26112806",
+            "build": "26112807",
             "bitstream": "karabas_minig.bin"
         }
     },
