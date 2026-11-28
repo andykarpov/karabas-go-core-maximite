@@ -5,7 +5,7 @@
  Colour Maximite core for Karabas Go (VGA, PCM5102). Made by tools/mktops.py from karabas_minig_top.v
  (do not edit: change that one and run it): the same except the pins, the MCU link (MCU_SCK not
  on a clock pin), MIDI_CLK and the video: 24 bit RGB to the VGA DAC with its pixel clock on V_CLK
- (clk_pix), the FT812 off that bus (FT_OE_N = 1), no HDMI. No ADC: the SAM2695 is heard on the
+ (inverted clk_pix), the FT812 off that bus (FT_OE_N = 1), no HDMI. No ADC: the SAM2695 is heard on the
  analog output only. The floppy connector is not used (its outputs 0).
  mm_soc (VexRiscv + MMBasic,
  docs/PLAN.md) with the board glue of karabas-go-modules. After the top of core-doom.
@@ -188,8 +188,9 @@ wire areset, areset_pix;
 kg_sync #(.W(1), .STAGES(2), .INIT(1'b1)) sync_areset (.clk(clk_sys), .d(areset_async), .q(areset));
 kg_sync #(.W(1), .STAGES(2), .INIT(1'b1)) sync_areset_pix (.clk(clk_pix), .d(areset_async), .q(areset_pix));
 
-// the pixel clock of the VGA DAC (no FT_CLK_OUT on Go: the FT812 has its crystal)
-ODDR2 oddr_v_clk (.Q(V_CLK), .C0(clk_pix), .C1(~clk_pix), .CE(1'b1), .D0(1'b1), .D1(1'b0), .R(1'b0), .S(1'b0));
+// the pixel clock of the VGA DAC, inverted: the DAC latches on the rising V_CLK, mid-pixel of the
+// VGA_* IOB flip-flops on the rising clk_pix (no FT_CLK_OUT on Go: the FT812 has its crystal)
+ODDR2 oddr_v_clk (.Q(V_CLK), .C0(clk_pix), .C1(~clk_pix), .CE(1'b1), .D0(1'b0), .D1(1'b1), .R(1'b0), .S(1'b0));
 ODDR2 oddr_sdr_clk (.Q(SDR_CLK), .C0(clk_sdr), .C1(~clk_sdr), .CE(1'b1), .D0(1'b1), .D1(1'b0), .R(1'b0), .S(1'b0));
 
 // the SAM2695 synth: out of reset, its clock 12 MHz (clk_pix * 12 / 25 by a DCM: the outputs of the

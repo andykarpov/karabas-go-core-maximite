@@ -8,7 +8,7 @@ replacement must match once, else it stops).
 
 Mini (before rev.G): MCU_SCK not on a clock pin (no BUFG), 4 MCU_IO, sigma-delta audio on
   AUDIO_L / AUDIO_R instead of the PCM5102, FT_RESET, the ESP pins; the PCM1808 ADC as Mini G.
-Go: VGA 8:8:8 with V_CLK (clk_pix) instead of HDMI, the FT812 off the video bus (FT_OE_N = 1), the
+Go: VGA 8:8:8 with V_CLK (inverted clk_pix) instead of HDMI, the FT812 off the video bus (FT_OE_N = 1), the
   MCU link on MCU_SPI_*, DAC_LRCK / DAC_MUTE, the floppy connector unused (its outputs 0), the SDRAM
   /CS hard wired (FLASH_CS_N = 1: the flash chip), no FT_CLK_OUT, no ADC (the SAM2695 only on the
   analog output).
@@ -248,7 +248,7 @@ def go(s):
     s = sub(s, HEADER_G, " Colour Maximite core for Karabas Go (VGA, PCM5102). Made by tools/mktops.py from karabas_minig_top.v\n"
             " (do not edit: change that one and run it): the same except the pins, the MCU link (MCU_SCK not\n"
             " on a clock pin), MIDI_CLK and the video: 24 bit RGB to the VGA DAC with its pixel clock on V_CLK\n"
-            " (clk_pix), the FT812 off that bus (FT_OE_N = 1), no HDMI. No ADC: the SAM2695 is heard on the\n"
+            " (inverted clk_pix), the FT812 off that bus (FT_OE_N = 1), no HDMI. No ADC: the SAM2695 is heard on the\n"
             " analog output only. The floppy connector is not used (its outputs 0).\n"
             " mm_soc", "header")
     s = ports(s, GO_PORTS)
@@ -262,8 +262,9 @@ def go(s):
             "assign FDC_DRIVE = 2'b00;\nassign FDC_MOTOR = 1'b0;\nassign FDC_DIR = 1'b0;\nassign FDC_STEP = 1'b0;\n"
             "assign FDC_WDATA = 1'b0;\nassign FDC_WGATE = 1'b0;\nassign FDC_SIDE_N = 1'b0;\n", "unused Go")
     s = sub(s, "ODDR2 oddr_ft_clk (.Q(FT_CLK_OUT), .C0(clk_8), .C1(~clk_8), .CE(1'b1), .D0(1'b1), .D1(1'b0), .R(1'b0), .S(1'b0));\n",
-            "// the pixel clock of the VGA DAC (no FT_CLK_OUT on Go: the FT812 has its crystal)\n"
-            "ODDR2 oddr_v_clk (.Q(V_CLK), .C0(clk_pix), .C1(~clk_pix), .CE(1'b1), .D0(1'b1), .D1(1'b0), .R(1'b0), .S(1'b0));\n",
+            "// the pixel clock of the VGA DAC, inverted: the DAC latches on the rising V_CLK, mid-pixel of the\n"
+            "// VGA_* IOB flip-flops on the rising clk_pix (no FT_CLK_OUT on Go: the FT812 has its crystal)\n"
+            "ODDR2 oddr_v_clk (.Q(V_CLK), .C0(clk_pix), .C1(~clk_pix), .CE(1'b1), .D0(1'b0), .D1(1'b1), .R(1'b0), .S(1'b0));\n",
             "V_CLK")
     s = sub(s, "assign MCU_IO[1] = mcu_int;\nassign MCU_IO[0] = 1'bz;\nassign MCU_IO[5:2] = 4'bzzzz;\n",
             "assign MCU_SPI_IO[0] = mcu_int;   // INT of link v2 on N9 (IO1 of the firmware)\nassign MCU_SPI_IO[1] = 1'bz;\n", "MCU_IO")
@@ -319,7 +320,7 @@ def ucf(board):
                      "#   pll_clk<3> / <4>: not used on Go (no HDMI)\n", "ucf go hdmi")
         timing = sub(timing, "#   pll_clk<5> 8.33 MHz (/90) -> clk_8: FT_CLK_OUT only (an ODDR2)\n",
                      "#   pll_clk<5>: not used on Go (no FT_CLK_OUT)\n"
-                     "# A DCM on clk_pix: 12 MHz for MIDI_CLK; V_CLK = clk_pix (an ODDR2). MCU_SCK not on a clock pin.\n",
+                     "# A DCM on clk_pix: 12 MHz for MIDI_CLK; V_CLK = inverted clk_pix (an ODDR2). MCU_SCK not on a clock pin.\n",
                      "ucf go clk_8")
     path = os.path.join(SRC, "karabas_%s.ucf" % board)
     pins = open(path).read()
