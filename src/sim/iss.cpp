@@ -47,7 +47,9 @@ int main(int argc, char **argv) {
     uint32_t icb = 4096, dcb = 4096, org = SDRAM_BASE, ways = 1;
     double mhz = 75, base = 1.5, line_sd = 28, line_sr = 34, stc = 0;
     const char *file = 0, *in_path = 0, *shot = 0;
-    uint32_t vscroll = 0;
+    uint32_t vscroll = 0, vbase[3] = {0, 0, 0}, vmode = 0, vcline = 0, tcmp = 0;
+    bool ten = false;
+    uint64_t n_irq = 0;
     FILE *prof = 0;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--max")) max_instr = strtoull(argv[++i], 0, 10) * 1000000ull;
@@ -80,6 +82,8 @@ int main(int argc, char **argv) {
     std::string input;
     if (in_path) { FILE *q = fopen(in_path, "rb"); if (!q) { perror(in_path); return 2; } int c; while ((c = fgetc(q)) != EOF) input += (char)c; fclose(q); }
     size_t in_pos = 0;
+    bool prompt = false; int last_out = 0;   // the input is given after the first prompt "> " (Ф2: the Maximite
+                                             // empties its keyboard queue at the start)
     Cache ic, dc; ic.init(icb, ways); dc.init(dcb, ways);
     uint32_t x[32] = {0}, pc = org;
     uint64_t ninstr = 0;
@@ -101,8 +105,8 @@ int main(int argc, char **argv) {
             case 0x0c: return (uint32_t)(uint64_t)cycles();
             case 0x1c: return (uint32_t)(uint64_t)(cycles() / (mhz * 1000.0));
             case 0x20: return file_size;
-            case 0x24: return in_pos < input.size() ? (uint8_t)input[in_pos++] : 0xffffffffu;
-            case 0x28: return in_pos < input.size() ? 2u : 0u;     // board STAT: console input waiting
+            case 0x24: if (prompt && in_pos < input.size()) { uint8_t c = (uint8_t)input[in_pos++]; if (c == '\r' || c == '\n') prompt = false; return c; } return 0xffffffffu;   // a line per prompt
+            case 0x28: return (prompt && in_pos < input.size()) ? 2u : 0u;     // board STAT: console input waiting
             case 0x2c: return 0xffffffffu;                          // board KBD: no keyboard
             case 0x40: return (uint32_t)(uint64_t)(cycles() / mhz);  // US
             }
@@ -118,12 +122,17 @@ int main(int argc, char **argv) {
     auto st = [&](uint32_t a, uint32_t v, int sz) {
         if (a & 0x80000000u) {
             uint32_t o = a & 0xff;
-            if (o == 0x00) { putchar((char)v); }
+            if (o == 0x00) { putchar((char)v); if (last_out == '>' && (char)v == ' ') prompt = true; last_out = (char)v; }
             else if (o == 0x04) {
                 printf("\nMARK instr %llu ms %.3f\n", (unsigned long long)ninstr, cycles() / (mhz * 1000.0));
             }
-            else if (o == 0x08) { exit_code = (int)v; done = true; }
+            else if (o == 0x08) { exit_code = (int)v; done = true; fprintf(stderr, "EXIT %d at pc %08x ra %08x\n", (int)v, pc, x[1]); }
             else if (o == 0x30) vscroll = v % 432;
+            else if (o == 0x34 || o == 0x38 || o == 0x3c) vbase[(o - 0x34) >> 2] = v;
+            else if (o == 0x54) vmode = v;
+            else if (o == 0x58) vcline = v;
+            else if (o == 0x44) tcmp = v;
+            else if (o == 0x48) ten = v & 1;
             return;
         }
         uint8_t *p = host(a, reg);
@@ -133,6 +142,9 @@ int main(int argc, char **argv) {
     };
 
     while (!done && ninstr < max_instr) {
+        if ((ninstr & 63) == 0 && ten && (mstatus & 8) && (mie & 0x80) && (int32_t)((uint32_t)(uint64_t)(cycles() / mhz) - tcmp) >= 0) {
+            mepc = pc; mcause = 0x80000007u; mstatus = (mstatus & ~0x88u) | ((mstatus & 8) << 4); pc = mtvec & ~3u; n_irq++;
+        }
         if (prof && (ninstr & 255) == 0) fprintf(prof, "%x %x\n", pc, x[1]);
         uint8_t *ip = host(pc, reg);
         if (!ip) bad("fetch from", pc);
@@ -226,7 +238,7 @@ int main(int argc, char **argv) {
             uint32_t csr = in >> 20, *cp = 0;
             switch (csr) { case 0x300: cp = &mstatus; break; case 0x304: cp = &mie; break; case 0x305: cp = &mtvec; break;
                            case 0x341: cp = &mepc; break; case 0x342: cp = &mcause; break; case 0x343: cp = &mtval; break; }
-            uint32_t old = cp ? *cp : 0u;
+            uint32_t old = cp ? *cp : (csr == 0x344 ? ((ten && (int32_t)((uint32_t)(uint64_t)(cycles() / mhz) - tcmp) >= 0) ? 0x80u : 0u) : 0u);
             uint32_t src = (f3 & 4) ? rs1 : a;
             if (cp) { if ((f3 & 3) == 1) *cp = src; else if ((f3 & 3) == 2) *cp |= src; else if ((f3 & 3) == 3) *cp &= ~src; }
             r = old; wr = (rd != 0) && f3 != 0;
@@ -242,18 +254,35 @@ int main(int argc, char **argv) {
     }
     fflush(stdout);
     if (prof) fclose(prof);
-    if (shot) {   // the board frame (mm_video.v): 480x432, planes R / G / B at SRAM 0 (25920 bytes each), VSCROLL
+    if (shot) {
+        // the board frame (mm_video.v): 480x432; Ф2: the planes of the VBASE registers (halfword addresses, bit 31
+        // on), mode 4 (240x216 doubled, 9 words a line, 16 bits of left border), CLine (a byte per line: R G B
+        // on); Ф1: planes R / G / B at SRAM 0 (25920 bytes each) with VSCROLL
         FILE *pp = fopen(shot, "wb");
         fprintf(pp, "P6 480 432 255\n");
+        bool f2 = (vbase[0] | vbase[1] | vbase[2]) != 0;
         for (int y = 0; y < 432; y++) for (int x = 0; x < 480; x++) {
-            uint32_t l = (y + vscroll) % 432, o = l * 60 + (x >> 5) * 4, b = 31 - (x & 31);
-            for (int p = 0; p < 3; p++) { uint32_t w; memcpy(&w, &sram[p * 25920 + o], 4); fputc((w >> b) & 1 ? 255 : 0, pp); }
+            int cl = 7;
+            if (f2 && (vcline & 0x80000000u)) cl = sram[(vcline & 0x3fffff) + y] & 7;
+            for (int p = 0; p < 3; p++) {
+                int bit = 0;
+                if (f2) {
+                    if ((vbase[p] & 0x80000000u) && (cl & (4 >> p))) {
+                        uint32_t b = (vbase[p] & 0x1fffff) * 2, w, o;
+                        if (vmode & 1) { int xx = 16 + x / 2; o = (y / 2) * 36 + (xx >> 5) * 4; memcpy(&w, &sram[b + o], 4); bit = (w >> (31 - (xx & 31))) & 1; }
+                        else { o = y * 60 + (x >> 5) * 4; memcpy(&w, &sram[b + o], 4); bit = (w >> (31 - (x & 31))) & 1; }
+                    }
+                } else {
+                    uint32_t l = (y + vscroll) % 432, o = l * 60 + (x >> 5) * 4, w; memcpy(&w, &sram[p * 25920 + o], 4); bit = (w >> (31 - (x & 31))) & 1;
+                }
+                fputc(bit ? 255 : 0, pp);
+            }
         }
         fclose(pp);
     }
     tot.instr = ninstr;
-    fprintf(stderr, "END instr %llu cycles %.0f ms %.3f exit %d%s im %llu/%llu dm %llu/%llu st %llu/%llu (sram/sdram) I$ %u D$ %u\n",
-           (unsigned long long)ninstr, cycles(), cycles() / (mhz * 1000.0), exit_code, done ? "" : " (max)",
+    fprintf(stderr, "END irqs %llu instr %llu cycles %.0f ms %.3f exit %d%s im %llu/%llu dm %llu/%llu st %llu/%llu (sram/sdram) I$ %u D$ %u\n",
+           (unsigned long long)n_irq, (unsigned long long)ninstr, cycles(), cycles() / (mhz * 1000.0), exit_code, done ? "" : " (max)",
            (unsigned long long)tot.im[0], (unsigned long long)tot.im[1], (unsigned long long)tot.dm[0], (unsigned long long)tot.dm[1],
            (unsigned long long)tot.st[0], (unsigned long long)tot.st[1], icb, dcb);
     return done ? 0 : 1;
