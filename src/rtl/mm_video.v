@@ -94,8 +94,8 @@ wire [8:0] vs_clamp = (vscroll >= LINES) ? 9'd0 : vscroll;
 wire [8:0] vs_now = (req_row == 9'd0) ? vs_clamp : vs_frame;
 wire [9:0] sum = { 1'b0, vs_now } + { 1'b0, req_row };
 wire [8:0] line_n = vmode4 ? { 1'b0, req_row[8:1] } : (sum >= LINES) ? sum - LINES : sum[8:0];
-reg [7:0] cl_byte = 8'd0;
 reg cl_odd = 1'b0;
+reg [2:0] wstep = 3'd0;                        // the step of the halfwords coming in: the request's
 // halfword address of the line of a channel: base + line * (m4 ? 18 : 30)
 function [20:0] line_adr(input [21:0] vb, input [8:0] ln, input mode4);
 	line_adr = vb[20:0] + (mode4 ? { 12'd0, ln } * 21'd18 : { 12'd0, ln } * 21'd30);
@@ -117,8 +117,7 @@ always @(posedge clk_sys) begin
 	end else if (step != 3'd4 && !vid_req && !vid_busy) begin
 		if (wait_busy) begin
 			wait_busy <= 1'b0;
-			if (step == 3'd0) en_row <= en_row & { cl_byte[2], cl_byte[1], cl_byte[0] };
-			step <= step + 3'd1;
+			step <= step + 3'd1;              // (step 0: the CLine byte went into en_row as it came, below)
 		end else if (step == 3'd0) begin
 			vid_req <= 1'b1; vid_len <= 9'd1; vid_adr <= vcl[21:1]; cl_odd <= vcl[0];
 			wait_busy <= 1'b1;
@@ -131,6 +130,10 @@ always @(posedge clk_sys) begin
 			wait_busy <= 1'b1;
 		end
 	end
+	// the CLine byte of the row, in the clock its halfword comes (the end of the request is seen in the same
+	// clock: a register of the byte would only be there a clock later, with the byte of the row before)
+	if (vid_we && wstep == 3'd0)
+		en_row <= en_row & (cl_odd ? vid_wd[10:8] : vid_wd[2:0]);
 	if (step == 3'd4 && req_s == req_p) begin
 		// the row is in: its enables and mode for the pixel side, per buffer
 		if (buf_w) begin en_buf1 <= en_row; m4_buf1 <= m4; end
@@ -138,10 +141,7 @@ always @(posedge clk_sys) begin
 	end
 end
 
-// the step of the halfwords coming in: the request's (kept until the next one)
-reg [2:0] wstep = 3'd0;
 always @(posedge clk_sys) if (vid_req) wstep <= step;
-always @(posedge clk_sys) if (vid_we && wstep == 3'd0) cl_byte <= cl_odd ? vid_wd[15:8] : vid_wd[7:0];
 
 wire [15:0] lb_r, lb_g, lb_b;
 reg [5:0] lb_ra = 6'd0;
