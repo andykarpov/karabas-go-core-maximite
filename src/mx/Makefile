@@ -2,15 +2,17 @@
 # ../mmb/prep.sh into ../../build/mmsrc) with the PIC32 shim (kg_pic32.*, kg_usb.h, kg_fsio.*, kg_mx.c):
 #   make        -> ../../build/mx/mmx.bin (board ROM; MMBasic inside: never in git, never in a public .kg)
 #   make rom    -> ../roms/mmb.bin
+#   make BOOT_PAUSE=20 -> ../../build/mx-p20/ (the settle pause at the start in ms: short for Verilator)
 XPACK   ?= $(HOME)/opt/xpack-riscv-none-elf-gcc-15.2.0-1/bin
 CROSS   := $(XPACK)/riscv-none-elf-
 BUILD   := ../../build
 M       := $(BUILD)/mmsrc
 X       := $(M)/Maximite/MMSource
-O       := $(BUILD)/mx
+BOOT_PAUSE ?= 1000
+O       := $(BUILD)/mx$(if $(filter-out 1000,$(BOOT_PAUSE)),-p$(BOOT_PAUSE))
 ABI     := -march=rv32im_zicsr -mabi=ilp32
 DEFS    := -DCOLOUR -D__32MX795F512L__ -DPIC32MX795F512L_PIM -DKG_RAMSTART=0x00010000 -DKG_MEMSIZE='(256*1024)' \
-           -DKG_FLOAT_PARSE -DKG_FLOAT_MATH -DKG_FAST
+           -DKG_FLOAT_PARSE -DKG_FLOAT_MATH -DKG_FAST -DKG_BOOT_PAUSE=$(BOOT_PAUSE)
 INC     := -I$(X) -I$(M)/MMBasic -I$(M) -Icompat -I. -I../fw -include ../fw/compat/kg_port.h
 CFLAGS  := $(ABI) -O2 -g -fcommon -funsigned-char -fsingle-precision-constant -w -ffunction-sections -fdata-sections $(DEFS) $(INC)
 PORT    := Main Video Graphics DrawChar Keyboard Editor MM_Misc Timers Memory Files XModem MM_Custom Audio External \

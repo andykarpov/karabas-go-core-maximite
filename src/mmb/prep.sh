@@ -30,6 +30,9 @@ grep -q kg_usb.h "$X/Main.c"
 # _splim / _stack around it; not at 0: a video buffer there would read as NULL)
 sed -i -e 's|^#define MEMSIZE         (128 \*1024)|#define MEMSIZE         KG_MEMSIZE|' -e 's|^#define RAMSTART        0xA0000000|#define RAMSTART        KG_RAMSTART|' "$X/Memory.c"
 grep -q KG_MEMSIZE "$X/Memory.c" && grep -q KG_RAMSTART "$X/Memory.c"
+# the settle pause at the start (1 s): KG_BOOT_PAUSE ms (the Verilator build of the port: shorter)
+sed -i 's|while(PauseTimer < 1000);;|while(PauseTimer < KG_BOOT_PAUSE);;|' "$X/Main.c"
+grep -q KG_BOOT_PAUSE "$X/Main.c"
 # the I/O pin table points at the PORT registers by address (0xbf886010 = PORTA): the fake ports of kg_pic32.c
 sed -i 's|(volatile unsigned int \*)0xbf886010|(kg_port_regs + 16)|' "$X/IOPorts/IOPorts - ColourMM.h"
 grep -q kg_port_regs "$X/IOPorts/IOPorts - ColourMM.h"

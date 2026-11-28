@@ -75,12 +75,24 @@ static void ps2_byte(unsigned b) {
 static uint32_t v_last[6] = { 1, 1, 1, 1, 1, 1 };
 static void vreg(int i, volatile uint32_t *r, uint32_t v) { if (v_last[i] != v) { v_last[i] = v; *r = v; } }
 static uint32_t vb(void *p) { return p ? (VB_ON | ((uint32_t)(uintptr_t)p >> 1)) : 0; }
+/* CLine outside the SRAM (the editor keeps it on the C stack, in the SDRAM): the video reads a copy in the SRAM,
+   refreshed every 16 ms */
+#define CLINE_SHADOW ((char *)0x00050000)      /* just above the RAM of MMBasic (link_mx.ld _stack) */
+static int cl_tick;
 static void video_sync(void) {
     vreg(0, &MMIO_VBASE(0), vb(VideoBufRed));
     vreg(1, &MMIO_VBASE(1), vb(VideoBufGrn));
     vreg(2, &MMIO_VBASE(2), vb(VideoBufBlu));
     vreg(3, &MMIO_VMODE, ModeC == 4 ? 1 : 0);
-    vreg(4, &MMIO_VCLINE, CLine ? (VB_ON | (uint32_t)(uintptr_t)CLine) : 0);
+    char *cl = CLine;
+    if (cl && (uintptr_t)cl >= 0x00400000u) {
+        if (++cl_tick >= 32 || v_last[4] != (VB_ON | (uint32_t)(uintptr_t)CLINE_SHADOW)) {
+            cl_tick = 0;
+            memcpy(CLINE_SHADOW, cl, VBuf > 0 && VBuf <= 432 ? VBuf : 432);
+        }
+        cl = CLINE_SHADOW;
+    }
+    vreg(4, &MMIO_VCLINE, cl ? (VB_ON | (uint32_t)(uintptr_t)cl) : 0);
 }
 
 /* ------------------------------------------------------------------ the trap */

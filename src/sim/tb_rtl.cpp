@@ -1,6 +1,7 @@
 // Ф1 Verilator testbench of the SoC RTL (mm_tb.v = src/rtl/mm_soc.v + mm_video.v; from core-doom tb_rtl.cpp):
 // the board firmware (build/hw/mmb-hw.bin) preloaded into the SDRAM model at 0 (the loader of the .kg is
-// not run), console bytes from a file (--stdin) through the port 0 input, console output printed. C++ models
+// not run), console bytes from a file (--stdin) through the port 0 input, a line after each prompt "> ",
+// console output printed. C++ models
 // of the board memories at the pins:
 //   SDRAM: commands at the rising edge (ACTIVE / READ / WRITE / PRECHARGE / REFRESH / MODE, A10 auto
 //     precharge), CAS latency 2 (the data of a READ at edge k are on DQ between edges k+2 and k+3),
@@ -41,7 +42,6 @@ int main(int argc, char **argv) {
     std::vector<uint8_t> ps2;
     if (ps2_hex) { char *e = (char *)ps2_hex; while (*e) { long v = strtol(e, &e, 16); ps2.push_back((uint8_t)v); while (*e == ' ' || *e == ',') e++; } }
     size_t ps2_pos = 0; int ps2_wait = 0;
-    bool prompt = false; int last_out = 0;   // the first prompt "> " seen: the keyboard may start
     FILE *f = fopen(argv[1], "rb");
     if (!f) { perror(argv[1]); return 2; }
     size_t n = fread(sdram.data(), 1, 16u << 20, f);
@@ -49,6 +49,7 @@ int main(int argc, char **argv) {
     std::string input;
     if (in_path) { FILE *q = fopen(in_path, "rb"); if (!q) { perror(in_path); return 2; } int c; while ((c = fgetc(q)) != EOF) input += (char)c; fclose(q); }
     size_t in_pos = 0;
+    bool prompt = false; int last_out = 0;   // a prompt "> " seen: the next input line (or the keyboard) may go
     fprintf(stderr, "loaded %zu bytes, input %zu bytes\n", n, input.size());
 
     Verilated::commandArgs(argc, argv);
@@ -84,8 +85,10 @@ int main(int argc, char **argv) {
         for (auto &r : rd) if (cyc == (uint64_t)r.at + 2) { uint16_t v; memcpy(&v, &sdram[r.addr * 2], 2); t->sdr_dq_i = v; }
         // console input: a byte every 2000 clocks while the soc takes them (as the mcu port would)
         t->con_in_wr = 0;
-        if (t->cpu_run && in_pos < input.size() && ++input_wait >= 2000 && t->con_in_ready) {
+        // a line per prompt (the Maximite empties its input queue at the prompt)
+        if (prompt && in_pos < input.size() && ++input_wait >= 2000 && t->con_in_ready) {
             input_wait = 0; t->con_in_data = (uint8_t)input[in_pos++]; t->con_in_wr = 1;
+            if (t->con_in_data == '\r' || t->con_in_data == '\n') prompt = false;
         }
         t->ps2_wr = 0;
         if (prompt && in_pos >= input.size() && ps2_pos < ps2.size() && ++ps2_wait >= 20000) {
