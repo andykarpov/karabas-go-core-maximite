@@ -1,0 +1,31 @@
+{
+    "id": "maximite",
+    "name": "Colour Maximite",
+    "build": "26112801",
+    "visible": true,
+    "type": "osd",
+    "order": 30,
+    "eeprom_bank": 255,
+    "rtc_mode": 0,
+    "roms": [
+        {
+            "filename": "roms/mmb.bin",
+            "address": 0
+        }
+    ],
+    "boards": {
+        "minig": {
+            "link": 2,
+            "build": "26112801",
+            "bitstream": "karabas_minig.bin"
+        }
+    },
+    "osd": [
+        {
+            "type": "T",
+            "name": "Reset",
+            "hotkey": "F12",
+            "index": 0
+        }
+    ]
+}
