@@ -10,6 +10,7 @@
 //            [--shot f.ppm: the board frame (480x432, 3 planes at SRAM 0, VSCROLL) at the end]
 //            [--sd img: the SD card image (slot 0 of mm_blk)] [--drivea file: the backup RAM file of slot 1, made
 //            (zeros) at the size the core asks for] [--rtc YYMMDDhhmmss: the DS1307 registers, else the host time]
+//            [--wav f.wav: the sound of mm_pwm (PWM + timer 1 fifo, clock by clock while it is on), 48828 Hz stereo]
 // prints at the end: "END instr N cycles C ms T im_sram im_sdram dm_sram dm_sdram st_sram st_sdram"
 #include <cstdio>
 #include <cstdlib>
@@ -50,7 +51,7 @@ int main(int argc, char **argv) {
     uint32_t icb = 4096, dcb = 4096, org = SDRAM_BASE, ways = 1;
     double mhz = 75, base = 1.5, line_sd = 28, line_sr = 34, stc = 0;
     const char *file = 0, *in_path = 0, *shot = 0;
-    const char *sd_path = nullptr, *da_path = nullptr, *rtc_set = nullptr;
+    const char *sd_path = nullptr, *da_path = nullptr, *rtc_set = nullptr, *wav_path = nullptr;
     uint32_t vscroll = 0, vbase[3] = {0, 0, 0}, vmode = 0, vcline = 0, tcmp = 0;
     bool ten = false;
     uint64_t n_irq = 0;
@@ -73,6 +74,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--sd")) sd_path = argv[++i];
         else if (!strcmp(argv[i], "--drivea")) da_path = argv[++i];
         else if (!strcmp(argv[i], "--rtc")) rtc_set = argv[++i];
+        else if (!strcmp(argv[i], "--wav")) wav_path = argv[++i];
     }
     int reg;
     FILE *f = fopen(argv[1], "rb");
@@ -126,6 +128,38 @@ int main(int argc, char **argv) {
         return base * (double)ninstr + line_sr * (double)(tot.im[0] + tot.dm[0]) + line_sd * (double)(tot.im[1] + tot.dm[1])
              + stc * (double)(tot.st[0] + tot.st[1]);
     };
+    // the sound (mm_pwm.v): stepped clock by clock up to the modelled time
+    uint32_t pw_per = 0, pw_cnt = 0, pw_d[2] = { 0, 0 }, pw_n[2] = { 0, 0 }, pw_on[2] = { 0, 0 }, sm_per = 0, sm_cnt = 0;
+    std::vector<uint32_t> fifo; size_t f_r = 0; int16_t smp[2] = { 0, 0 }, lvl[2] = { 0, 0 }; int lmode = 0;
+    uint32_t win = 0, hi[2] = { 0, 0 }; int won[2] = { 0, 0 };
+    double xp[2] = { 0, 0 }, yv[2] = { 0, 0 };
+    uint64_t pw_t = 0;
+    std::vector<int16_t> wav;
+    auto pw_advance = [&]() {
+        uint64_t now = (uint64_t)cycles();
+        if (now <= pw_t) return;
+        bool idle = !pw_per && !sm_per && !wav_path;
+        if (idle || now - pw_t > 750000000ull) { pw_t = now; return; }
+        for (; pw_t < now; pw_t++) {
+            if (sm_per) { if (sm_cnt >= sm_per - 1) { sm_cnt = 0; if (f_r < fifo.size()) { uint32_t v = fifo[f_r++]; smp[0] = (int16_t)(v & 0xffff); smp[1] = (int16_t)(v >> 16); } } else sm_cnt++; }
+            int o[2];
+            for (int c = 0; c < 2; c++) o[c] = pw_on[c] && pw_per && pw_cnt < pw_d[c];
+            if (!pw_per) pw_cnt = 0; else if (pw_cnt >= pw_per - 1) { pw_cnt = 0; pw_d[0] = pw_n[0]; pw_d[1] = pw_n[1]; } else pw_cnt++;
+            if (!wav_path) continue;
+            for (int c = 0; c < 2; c++) { hi[c] += o[c]; if (pw_on[c] && pw_per) won[c] = 1; }
+            if (++win == 1536) {
+                for (int c = 0; c < 2; c++) {
+                    double x = sm_per ? smp[c] : lmode ? lvl[c] : won[c] ? ((double)hi[c] * 2 - 1536) * 10 : 0;
+                    double y = x - xp[c] + yv[c] - yv[c] / 1024; xp[c] = x; yv[c] = y;
+                    wav.push_back((int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y));
+                    hi[c] = 0; won[c] = pw_on[c] && pw_per;
+                }
+                std::swap(wav[wav.size() - 1], wav[wav.size() - 2]);   // left first (channel 1 = OC4)
+                win = 0;
+            }
+        }
+        if (f_r > 4096) { fifo.erase(fifo.begin(), fifo.begin() + f_r); f_r = 0; }
+    };
     auto bad = [&](const char *what, uint32_t a) {
         fprintf(stderr, "%s %08x at pc %08x ra %08x after %llu\n", what, a, pc, x[1], (unsigned long long)ninstr);
         exit(3);
@@ -139,6 +173,7 @@ int main(int argc, char **argv) {
             case 0x70: return img_size[1];
             case 0x74: return (img_cnt[0] & 0xff) | ((img_cnt[1] & 0xff) << 8);
             case 0x84: return rtc[rtc_a & 63];
+            case 0x9c: pw_advance(); return (uint32_t)(fifo.size() - f_r);
             case 0x0c: return (uint32_t)(uint64_t)cycles();
             case 0x1c: return (uint32_t)(uint64_t)(cycles() / (mhz * 1000.0));
             case 0x20: return file_size;
@@ -171,6 +206,15 @@ int main(int argc, char **argv) {
                 if (blk_err && (v & 1)) memset(blk_buf, 0, 512);
             }
             else if (o == 0x78) { if (img[1]) { fclose(img[1]); img[1] = nullptr; } if (da_path) img_open(1, da_path, v & 0xffffff); else img_cnt[1]++; }
+            else if (o >= 0x88 && o <= 0xa4) {
+                pw_advance();
+                if (o == 0x88) pw_per = v & 0xffffff;
+                else if (o == 0x8c || o == 0x90) { int c = (o - 0x8c) >> 2; pw_on[c] = v >> 31; pw_n[c] = v & 0xffffff; }
+                else if (o == 0x94) { sm_per = v & 0xffff; sm_cnt = 0; if (!sm_per) { fifo.clear(); f_r = 0; smp[0] = smp[1] = 0; } }
+                else if (o == 0x98 && fifo.size() - f_r < 255) fifo.push_back(v);
+                else if (o == 0xa0) { lvl[0] = (int16_t)(v & 0xffff); lvl[1] = (int16_t)(v >> 16); }
+                else if (o == 0xa4) lmode = v & 1;
+            }
             else if (o == 0x80) rtc_a = (uint8_t)v;
             else if (o == 0x84) rtc[rtc_a & 63] = (uint8_t)v;
             if (o == 0x00) { putchar((char)v); if (last_out == '>' && (char)v == ' ') { prompt = true; prompt_ms = cycles() / (mhz * 1000.0); } last_out = (char)v; }
@@ -193,6 +237,7 @@ int main(int argc, char **argv) {
     };
 
     while (!done && ninstr < max_instr) {
+        if (wav_path && (ninstr & 4095) == 0) pw_advance();
         if ((ninstr & 63) == 0 && ten && (mstatus & 8) && (mie & 0x80) && (int32_t)((uint32_t)(uint64_t)(cycles() / mhz) - tcmp) >= 0) {
             mepc = pc; mcause = 0x80000007u; mstatus = (mstatus & ~0x88u) | ((mstatus & 8) << 4); pc = mtvec & ~3u; n_irq++;
         }
@@ -305,6 +350,14 @@ int main(int argc, char **argv) {
     }
     fflush(stdout);
     if (prof) fclose(prof);
+    if (wav_path) {
+        pw_advance();
+        FILE *w = fopen(wav_path, "wb");
+        uint32_t n = (uint32_t)(wav.size() * 2), rate = 48828;
+        auto u32 = [&](uint32_t x) { fwrite(&x, 4, 1, w); }; auto u16 = [&](uint16_t x) { fwrite(&x, 2, 1, w); };
+        fwrite("RIFF", 1, 4, w); u32(36 + n); fwrite("WAVEfmt ", 1, 8, w); u32(16); u16(1); u16(2); u32(rate); u32(rate * 4); u16(4); u16(16);
+        fwrite("data", 1, 4, w); u32(n); fwrite(wav.data(), 2, wav.size(), w); fclose(w);
+    }
     if (shot) {
         // the board frame (mm_video.v): 480x432; Ф2: the planes of the VBASE registers (halfword addresses, bit 31
         // on), mode 4 (240x216 doubled, 9 words a line, 16 bits of left border), CLine (a byte per line: R G B

@@ -21,7 +21,7 @@ PORT    := Main Video Graphics DrawChar Keyboard Editor MM_Misc Timers Memory Fi
            serial I2C Onewire mod32
 CORE    := MMBasic Commands Functions Operators Custom
 SRC     := $(addprefix $(X)/,$(addsuffix .c,$(PORT))) $(addprefix $(M)/MMBasic/,$(addsuffix .c,$(CORE)))
-OURS    := kg_mx.c kg_pic32.c kg_fsio.c kg_blk.c kg_drivea.c kg_rtc.c fatfs/ff.c ../fw/kg_port.c
+OURS    := kg_mx.c kg_pic32.c kg_fsio.c kg_blk.c kg_drivea.c kg_rtc.c kg_audio.c fatfs/ff.c ../fw/kg_port.c
 all: $(O)/mmx.bin
 
 $(M)/.stamp: ../mmb/prep.sh ../mmb/fast.py gen_bits.py

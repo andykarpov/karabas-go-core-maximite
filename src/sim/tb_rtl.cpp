@@ -27,10 +27,12 @@ static const uint32_t SRAM_SIZE = 4u << 20, SDRAM_SIZE = 32u << 20;
 static std::vector<uint8_t> sram(SRAM_SIZE), sdram(SDRAM_SIZE);
 
 int main(int argc, char **argv) {
-    if (argc < 2) { fprintf(stderr, "usage: %s mmb-hw.bin [--stdin f] [--max Mcycles] [--shot f.ppm] [--frames N] [--sd img] [--drivea file]\n", argv[0]); return 2; }
+    if (argc < 2) { fprintf(stderr, "usage: %s mmb-hw.bin [--stdin f] [--max Mcycles] [--shot f.ppm] [--frames N] [--sd img] [--drivea file] [--wav f.wav]\n", argv[0]); return 2; }
     int stop_frames = 2;
     uint64_t max_cycles = 100ull * 1000 * 1000;
-    const char *in_path = 0, *shot = 0, *ps2_hex = 0, *sd_path = 0, *da_path = 0;
+    const char *in_path = 0, *shot = 0, *ps2_hex = 0, *sd_path = 0, *da_path = 0, *wav_path = 0;
+    std::vector<int16_t> wav;             // Ф4: the pairs of mm_pwm (pcm_t), 48828 Hz
+    int last_pcm_t = 0;
     for (int i = 2; i < argc; i++) {
         if (!strcmp(argv[i], "--frames")) stop_frames = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--max")) max_cycles = strtoull(argv[++i], 0, 10) * 1000000ull;
@@ -39,6 +41,7 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--ps2")) ps2_hex = argv[++i];
         else if (!strcmp(argv[i], "--sd")) sd_path = argv[++i];
         else if (!strcmp(argv[i], "--drivea")) da_path = argv[++i];
+        else if (!strcmp(argv[i], "--wav")) wav_path = argv[++i];
     }
     // Ф3 the file mounter as kg_l2_img shows it to the core (sdc_*): slot 0 the --sd image (mounted at the start),
     // slot 1 the --drivea file (made / extended with zeros on bk_mount, mounted 2000 clocks later); a request is
@@ -229,7 +232,15 @@ int main(int argc, char **argv) {
             }
             prev_hs = hs; prev_vs = vs; prev_de = de;
         }
+        if (wav_path && t->pcm_t != last_pcm_t) { last_pcm_t = t->pcm_t; wav.push_back((int16_t)t->pcm_l); wav.push_back((int16_t)t->pcm_r); }
         if (t->dbg_exit & 0x100) { printf("EXIT %d\n", t->dbg_exit & 0xff); done = true; }
+    }
+    if (wav_path) {
+        FILE *w = fopen(wav_path, "wb");
+        uint32_t n = (uint32_t)(wav.size() * 2), rate = 48828;
+        auto u32 = [&](uint32_t x) { fwrite(&x, 4, 1, w); }; auto u16 = [&](uint16_t x) { fwrite(&x, 2, 1, w); };
+        fwrite("RIFF", 1, 4, w); u32(36 + n); fwrite("WAVEfmt ", 1, 8, w); u32(16); u16(1); u16(2); u32(rate); u32(rate * 4); u16(4); u16(16);
+        fwrite("data", 1, 4, w); u32(n); fwrite(wav.data(), 2, wav.size(), w); fclose(w);
     }
     if (shot && !last_pic.empty()) {
         FILE *pp = fopen(shot, "wb");

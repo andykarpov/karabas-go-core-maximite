@@ -72,11 +72,11 @@ KG_SFR_REGS(KG_SFR_DECL)
 #define SPICON_ON 0
 #define SPI_OPEN_ENHBUF 0
 #define SPI_OPEN_TBE_NOT_FULL 0
-#define T1_ON 0
+#define T1_ON 0x8000                    /* the timers of the sound (kg_audio.c): the values of plib */
 #define T1_PS_1_1 0
-#define T2_ON 0
+#define T2_ON 0x8000
 #define T2_PS_1_1 0
-#define T2_PS_1_64 0
+#define T2_PS_1_64 0x0060
 #define T3_ON 0
 #define T3_PS_1_1 0
 #define T3_SOURCE_INT 0
@@ -84,7 +84,6 @@ KG_SFR_REGS(KG_SFR_DECL)
 /* peripheral library calls */
 #define KG_NOP(...) ((void)0)
 #define ClearEventWDT KG_NOP
-#define CloseTimer1 KG_NOP
 #define ConfigINT1 KG_NOP
 #define ConfigINT2 KG_NOP
 #define ConfigINT3 KG_NOP
@@ -101,9 +100,6 @@ KG_SFR_REGS(KG_SFR_DECL)
 #define mINT4IntEnable KG_NOP
 #define mJTAGPortEnable KG_NOP
 #define mOSCSetPBDIV KG_NOP
-#define mT1ClearIntFlag KG_NOP
-#define mT1IntEnable KG_NOP
-#define mT1SetIntPriority KG_NOP
 #define mT3ClearIntFlag KG_NOP
 #define mT3IntEnable KG_NOP
 #define mT3SetIntPriority KG_NOP
@@ -111,18 +107,11 @@ KG_SFR_REGS(KG_SFR_DECL)
 #define mT4SetIntPriority KG_NOP
 #define mT5ClearIntFlag KG_NOP
 #define mT5SetIntPriority KG_NOP
-#define OpenOC2 KG_NOP
 #define OpenOC3 KG_NOP
-#define OpenOC4 KG_NOP
-#define OpenTimer1 KG_NOP
-#define OpenTimer2 KG_NOP
 #define OpenTimer3 KG_NOP
-#define SetDCOC2PWM KG_NOP
-#define SetDCOC4PWM KG_NOP
 #define SpiChnOpen KG_NOP
 #define SYSTEMConfigPerformance KG_NOP
 #define SetClockVars KG_NOP
-#define WritePeriod2 KG_NOP
 /* the I2C bus 2 of the RTC (Main.c ReadRTC / WriteRTC): a DS1307 at 0x68 on the clock registers of the board
    (kg_rtc.c); the transfers are done at once */
 #define I2CAcknowledgeByte KG_NOP
@@ -149,6 +138,33 @@ int kg_i2c_get(void);
 int kg_nvm_op(void);
 #define ReadEventWDT() 0
 #define min(a, b) ((a) < (b) ? (a) : (b))
+
+/* the sound of Audio.c (kg_audio.c on mm_pwm): timer 2 + OC2 / OC4 = the PWM outputs, timer 1 = its sample interrupt */
+void kg_t2_open(unsigned cfg, unsigned period);
+void kg_t2_period(unsigned period);
+void kg_t2_close(void);
+void kg_oc_open(int ch, unsigned duty);
+void kg_oc_duty(int ch, unsigned duty);
+void kg_oc_close(int ch);
+void kg_t1_open(unsigned cfg, unsigned period);
+void kg_t1_close(void);
+void kg_t1_ie(int on);
+#define OpenTimer2(cfg, per) kg_t2_open(cfg, per)
+#define WritePeriod2(per) kg_t2_period(per)
+#define CloseTimer2() kg_t2_close()
+#define OpenOC2(cfg, rs, r) kg_oc_open(0, rs)
+#define OpenOC4(cfg, rs, r) kg_oc_open(1, rs)
+extern int kg_capture;                    /* the tick calls T1Interrupt: the duties are only kept (kg_audio.c) */
+extern unsigned kg_cap_d[2];
+#define SetDCOC2PWM(d) (kg_capture ? (void)(kg_cap_d[0] = (d)) : kg_oc_duty(0, d))
+#define SetDCOC4PWM(d) (kg_capture ? (void)(kg_cap_d[1] = (d)) : kg_oc_duty(1, d))
+#define CloseOC2() kg_oc_close(0)
+#define CloseOC4() kg_oc_close(1)
+#define OpenTimer1(cfg, per) kg_t1_open(cfg, per)
+#define CloseTimer1() kg_t1_close()
+#define mT1IntEnable(on) kg_t1_ie(on)
+#define mT1ClearIntFlag KG_NOP
+#define mT1SetIntPriority KG_NOP
 
 /* the timer 4 interrupt (the 1 ms tick of Timers.c): enabled / disabled around critical parts (kg_mx.c) */
 void mT4IntEnable(int on);
