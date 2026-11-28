@@ -7,7 +7,7 @@
 #     function that changes the program memory (AddProgramLine, ClearProgram, DELETE, NEW, LOAD, MERGE, CHAIN).
 #  2. ClearTempSpace(): loop to the high-water mark of the temp string table (raised in GetTempSpace()) instead
 #     of the whole table at the end of every statement.
-import re, sys
+import os, re, sys
 
 d = sys.argv[1]
 NL = '\n'
@@ -76,34 +76,38 @@ for name in ('cmd_delete', 'cmd_new', 'cmd_load', 'cmd_merge', 'cmd_chain'):
     s = s[:h.end()] + CLR + s[h.end():]
 wr(cm, s)
 
-# 2. temp string high-water mark
-me = d + '/DOS/DOS_Source/Memory.c'
-s = rd(me)
-h = fn_head(s, 'GetTempSpace')
-e = body_end(s, h.end())
-body = s[h.end():e]
-m = list(re.finditer(r'return\s*\((\w+)\[(\w+)\]\s*=', body))
-if len(m) != 1:
-    sys.exit("GetTempSpace: the return that stores into the table not found once")
-idx = m[0].group(2)
-k = m[0].start()
-k2 = body.index(';', k) + 1
-body = (body[:k] + '{' + NL + '#ifdef KG_FAST' + NL +
-        f'            extern int kg_tmp_hw; if({idx} >= kg_tmp_hw) kg_tmp_hw = {idx} + 1;' + NL +
-        '#endif' + NL + '            ' + body[k:k2] + ' }' + body[k2:])
-s = s[:h.end()] + body + s[e:]
+# 2. temp string high-water mark: in the Memory.c of the DOS port and of the Maximite port
+def tempstr(me):
+  s = rd(me)
+  h = fn_head(s, 'GetTempSpace')
+  e = body_end(s, h.end())
+  body = s[h.end():e]
+  m = list(re.finditer(r'return\s*\((\w+)\[(\w+)\]\s*=', body))
+  if len(m) != 1:
+      sys.exit("GetTempSpace: the return that stores into the table not found once")
+  idx = m[0].group(2)
+  k = m[0].start()
+  k2 = body.index(';', k) + 1
+  body = (body[:k] + '{' + NL + '#ifdef KG_FAST' + NL +
+          f'            extern int kg_tmp_hw; if({idx} >= kg_tmp_hw) kg_tmp_hw = {idx} + 1;' + NL +
+          '#endif' + NL + '            ' + body[k:k2] + ' }' + body[k2:])
+  s = s[:h.end()] + body + s[e:]
 
-h = fn_head(s, 'ClearTempSpace')
-e = body_end(s, h.end())
-body = s[h.end():e]
-m = list(re.finditer(r'for\s*\(\s*\w+\s*=\s*(\w+)\s*;\s*\w+\s*<\s*(\w+)', body))
-if len(m) != 1:
-    sys.exit("ClearTempSpace: the loop not found once")
-start_var, size = m[0].group(1), m[0].group(2)
-body = body[:m[0].start(2)] + 'KG_TMP_END' + body[m[0].end(2):]
-body += NL.join(['', '#ifdef KG_FAST', f'    if(kg_tmp_hw > {start_var}) kg_tmp_hw = {start_var};', '#endif', ''])
-pre = NL.join(['#ifdef KG_FAST', f'int kg_tmp_hw = {size};', '#define KG_TMP_END kg_tmp_hw', '#else',
-               f'#define KG_TMP_END {size}', '#endif', ''])
-s = s[:h.start()] + pre + s[h.start():h.end()] + body + s[e:]
-wr(me, s)
+  h = fn_head(s, 'ClearTempSpace')
+  e = body_end(s, h.end())
+  body = s[h.end():e]
+  m = list(re.finditer(r'for\s*\(\s*\w+\s*=\s*(\w+)\s*;\s*\w+\s*<\s*(\w+)', body))
+  if len(m) != 1:
+      sys.exit("ClearTempSpace: the loop not found once")
+  start_var, size = m[0].group(1), m[0].group(2)
+  body = body[:m[0].start(2)] + 'KG_TMP_END' + body[m[0].end(2):]
+  body += NL.join(['', '#ifdef KG_FAST', f'    if(kg_tmp_hw > {start_var}) kg_tmp_hw = {start_var};', '#endif', ''])
+  pre = NL.join(['#ifdef KG_FAST', f'int kg_tmp_hw = {size};', '#define KG_TMP_END kg_tmp_hw', '#else',
+                 f'#define KG_TMP_END {size}', '#endif', ''])
+  s = s[:h.start()] + pre + s[h.start():h.end()] + body + s[e:]
+  wr(me, s)
+
+for me in (d + '/DOS/DOS_Source/Memory.c', d + '/Maximite/MMSource/Memory.c'):
+    if os.path.exists(me):
+        tempstr(me)
 print("fast patches in", d)
