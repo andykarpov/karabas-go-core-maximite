@@ -246,6 +246,38 @@ VexRiscv_32k2w`: всё совпадает с ISS.
   (shoebuckle 13.02) — 2.00 с: **скорость оригинала**.
 - Не проверено: звук (АЦП → ЦАП / HDMI, пики) — нечем было озвучить; Go / Mini не собирались (Ф5).
 
+## Ф2 — порт Maximite (ветка `f2-maximite`, 2026-11-28)
+
+Вместо DOS-порта — **настоящий порт Maximite** (`Maximite/MMSource` из zip: Main, Video, Graphics, DrawChar, Keyboard,
+Editor, MM_Misc, Timers, Memory, Files, External, Audio, serial, I2C, Onewire, XModem, mod32 + ядро MMBasic) на
+**слое PIC32** (`src/mx`, свой текст):
+- `kg_pic32.h/.c`: регистры PIC32 — фиктивная память (записи никуда, чтения — что записано; U1OTGSTAT = 1, ADC DONE = 1),
+  вызовы plib — пустые / «готово». `gen_bits.py` (NAMEbits.FIELD) и `gen_auto.py` (регистры / константы / вызовы по
+  шаблонам имён PIC32, компиляцией до неподвижной точки; всё прочее — список для ручного разбора) пишут заголовки в build.
+- `kg_usb.h` + `kg_mx.c`: USB CDC Main.c (getsUSBUSART / putUSBUSART …) — на консоль порта 0; тик 500 мкс = прерывание
+  таймера mm_soc → `T4Interrupt()` Timers.c (опрос «USB», мс, SETTICK, курсор); байты PS/2 платы — побитно в
+  `CNInterrupt()` Keyboard.c через фиктивные выводы (раскладки, F-клавиши, Ctrl-C как в оригинале); core timer из счётчика
+  тактов (младшие 4 бита — счётчик чтений: Video.c ждёт их нуля); видеорегистры — из VideoBuf* / CLine / ModeC в тике.
+- `kg_fsio.h/.c`: интерфейс FSIO для Files.c (не код MDD Microchip — его лицензия только для чипов Microchip); Ф2: нет карты.
+- Правки prep (скриптом): USB-стек Main.c → kg_usb.h, SD-заголовки → kg_fsio.h, `Serial.h`, адрес PORTA таблицы выводов →
+  фиктивные порты, RAM MMBasic (программа, переменные, куча, видеобуферы) = SRAM 0x10000..0x50000 (256 KB: `RAMSTART`,
+  `MEMSIZE`, `_splim` / `_stack` в link_mx.ld), пауза старта `KG_BOOT_PAUSE` (Verilator: 20 мс); FAST — и в Memory.c Maximite.
+- **mm_video** — каналы Video.c: база R / G / B (или выкл, общий буфер у режимов 1 / 2), режим 4 (240 x 216, точки и
+  строки x2, строка 9 слов, поле 16 бит), CLine (байт на строку экрана из SRAM; у редактора CLine на стеке в SDRAM —
+  `kg_mx.c` держит копию в SRAM). После сброса — раскладка Ф1 (прошивка Ф1 работает как была).
+- Проверки: ISS (прерывания таймера, видеорегистры в снимке, ввод по строке на приглашение); Verilator `run_mx.sh`
+  (консоль = ISS, картинка = ISS), `run_mx_modes.sh` (MODE 4 и SCANLINE = ISS до пикселя; найдена и исправлена ошибка
+  CLine на одну строку). ~1.5 мин каждый.
+- **На плате (Mini G, 26112803):** логотип и заголовок Colour Maximite MMBasic V4.5, клавиатура через Keyboard.c, графика
+  (CIRCLE / LINE / COLOUR), MODE 4, Ctrl-C прерывает программу, **полноэкранный EDIT** (стрелки, End, F1 сохранить),
+  USB serial. PAR: 59 % слайсов, 28 RAMB16, все ограничения выполнены.
+- **Скорость BM** (`bm_ln.bas` через USB serial): на плате 26112803 — 2.74 с (0.73); после FAST для Memory.c Maximite
+  (26112804, ISS, совпадает с платой до 1 %) — **2.37 с = 0.84** от Maximite 2012 (DOS-порт был 2.09: порт Maximite
+  тяжелее — менеджер кучи по страницам, проверки прерываний, тик, RAM в SRAM).
+- Открыто: старт ~2 с (пауза 1 с оригинала + чтение RTC по I2C на фиктивных регистрах до таймаута) — RTC платы
+  (kg_mcu2 ENABLE_RTC) в Ф3; файлы (LOAD / SAVE / FILES, AUTORUN, шрифты из файлов) — Ф3; звук — Ф4; выводы / I2C /
+  COM-порты — фиктивные (ничего не делают).
+
 ## Решения
 
 - 2026-11-28 пользователь: Ф0 по варианту Б «как в pico8»; репо приватное, Geoff'у пишет сам, если будет go;

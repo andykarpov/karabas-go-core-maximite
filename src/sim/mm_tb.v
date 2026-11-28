@@ -38,6 +38,9 @@ module mm_tb (
 wire vid_req, vid_we, vid_busy;
 wire [20:0] vid_adr;
 wire [8:0] vid_len, vid_wa, vscroll;
+wire [21:0] vbase_r, vbase_g, vbase_b;
+wire [22:0] vcline;
+wire vmode4;
 wire [15:0] vid_wd;
 mm_soc #(.SDRAM_INIT_CLOCKS(15'd100)) soc (
 	.clk(clk_sys), .reset(reset),
@@ -46,7 +49,8 @@ mm_soc #(.SDRAM_INIT_CLOCKS(15'd100)) soc (
 	.con_in_data(con_in_data), .con_in_wr(con_in_wr), .con_in_ready(con_in_ready),
 	.con_out_data(con_out_data), .con_out_wr(con_out_wr), .con_out_full(1'b0),
 	.vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa), .vid_wd(vid_wd),
-	.vid_busy(vid_busy), .vscroll(vscroll),
+	.vid_busy(vid_busy), .vscroll(vscroll), .vbase_r(vbase_r), .vbase_g(vbase_g), .vbase_b(vbase_b),
+	.vmode4(vmode4), .vcline(vcline),
 	.dbg_exit(dbg_exit), .cpu_run(cpu_run),
 	.sdr_a(sdr_a), .sdr_ba(sdr_ba), .sdr_dq_i(sdr_dq_i), .sdr_dq_o(sdr_dq_o), .sdr_dq_oe_n(sdr_dq_oe_n),
 	.sdr_dqm(sdr_dqm), .sdr_ras_n(sdr_ras_n), .sdr_cas_n(sdr_cas_n), .sdr_we_n(sdr_we_n),
@@ -54,7 +58,8 @@ mm_soc #(.SDRAM_INIT_CLOCKS(15'd100)) soc (
 );
 mm_video video (
 	.clk_sys(clk_sys), .vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa),
-	.vid_wd(vid_wd), .vid_busy(vid_busy), .vscroll(vscroll), .show(cpu_run),
+	.vid_wd(vid_wd), .vid_busy(vid_busy), .vscroll(vscroll), .vbase_r(vbase_r), .vbase_g(vbase_g), .vbase_b(vbase_b),
+	.vmode4(vmode4), .vcline(vcline), .show(cpu_run),
 	.clk_pix(clk_pix), .rgb(rgb), .hs(hs), .vs(vs), .de(de)
 );
 endmodule

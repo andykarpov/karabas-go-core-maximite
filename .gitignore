@@ -38,3 +38,4 @@ src/karabas_*_ngdbuild.xrpt
 src/karabas_*_par.xrpt
 src/kg_*.stamp
 src/*.log
+src/*.html

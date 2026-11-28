@@ -282,6 +282,9 @@ endgenerate
 wire vid_req, vid_we, vid_busy, cpu_run;
 wire [20:0] vid_adr;
 wire [8:0] vid_len, vid_wa, vscroll;
+wire [21:0] vbase_r, vbase_g, vbase_b;
+wire [22:0] vcline;
+wire vmode4;
 wire [15:0] vid_wd;
 wire [8:0] dbg_exit;
 
@@ -293,7 +296,8 @@ mm_soc soc (
 	.con_in_data(port_out_data[7:0]), .con_in_wr(port_out_wr[0]), .con_in_ready(con_in_ready),
 	.con_out_data(con_out_data), .con_out_wr(con_out_wr), .con_out_full(port_in_full[0]),
 	.vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa), .vid_wd(vid_wd),
-	.vid_busy(vid_busy), .vscroll(vscroll),
+	.vid_busy(vid_busy), .vscroll(vscroll), .vbase_r(vbase_r), .vbase_g(vbase_g), .vbase_b(vbase_b),
+	.vmode4(vmode4), .vcline(vcline),
 	.dbg_exit(dbg_exit), .cpu_run(cpu_run),
 	.sdr_a(SDR_A), .sdr_ba(SDR_BA), .sdr_dq_i(SDR_DQ), .sdr_dq_o(sdr_dq_o), .sdr_dq_oe_n(sdr_dq_oe_n),
 	.sdr_dqm(SDR_DQM), .sdr_ras_n(SDR_RAS_N), .sdr_cas_n(SDR_CAS_N), .sdr_we_n(SDR_WE_N),
@@ -307,7 +311,8 @@ wire vid_hs, vid_vs, vid_de;
 mm_video video (
 	.clk_sys(clk_sys),
 	.vid_req(vid_req), .vid_adr(vid_adr), .vid_len(vid_len), .vid_we(vid_we), .vid_wa(vid_wa), .vid_wd(vid_wd),
-	.vid_busy(vid_busy), .vscroll(vscroll), .show(cpu_run),
+	.vid_busy(vid_busy), .vscroll(vscroll), .vbase_r(vbase_r), .vbase_g(vbase_g), .vbase_b(vbase_b),
+	.vmode4(vmode4), .vcline(vcline), .show(cpu_run),
 	.clk_pix(clk_pix), .rgb(vid_rgb), .hs(vid_hs), .vs(vid_vs), .de(vid_de)
 );
 

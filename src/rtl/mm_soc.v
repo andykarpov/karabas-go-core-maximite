@@ -19,6 +19,9 @@
      28 R  STAT: bit 0 the console output is full, bit 1 console input waiting, bit 2 a keyboard byte waiting
      2c R  KBD: the next PS/2 byte of the keyboard (set 2) in bits 7..0, 0xffffffff = none (pops it)
      30 W  VSCROLL: the first frame line shown (0..431, mm_video)
+     34 / 38 / 3c W  VBASE red / green / blue: { bit 31 on, the plane as an SRAM halfword address } (mm_video)
+     54 W  VMODE: bit 0 mode 4 (240 x 216)
+     58 W  VCLINE: { bit 31 on, the SRAM byte address of the scan line colours }
      40 R  US: microseconds since reset (low 32)
      44 W  TCMP: the timer interrupt (VexRiscv timerInterrupt, level) is on while TEN and US - TCMP >= 0
      48 W  TEN: bit 0
@@ -69,6 +72,11 @@ module mm_soc #(
 	output wire [15:0] vid_wd,
 	output wire vid_busy,
 	output reg [8:0] vscroll = 9'd0,
+	output reg [21:0] vbase_r = { 1'b1, 21'd0 },      // after a reset: the planes of Ф1 (0, 25920, 51840 bytes)
+	output reg [21:0] vbase_g = { 1'b1, 21'd12960 },
+	output reg [21:0] vbase_b = { 1'b1, 21'd25920 },
+	output reg vmode4 = 1'b0,
+	output reg [22:0] vcline = 23'd0,
 
 	// debug
 	output reg [8:0] dbg_exit = 9'd0,
@@ -278,6 +286,11 @@ always @(posedge clk) begin
 				8'h00: if (!con_out_full) begin con_out_data <= d_dat_o[7:0]; con_out_wr <= 1'b1; end
 				8'h08: dbg_exit <= { 1'b1, d_dat_o[7:0] };
 				8'h30: vscroll <= d_dat_o[8:0];
+				8'h34: vbase_r <= { d_dat_o[31], d_dat_o[20:0] };
+				8'h38: vbase_g <= { d_dat_o[31], d_dat_o[20:0] };
+				8'h3c: vbase_b <= { d_dat_o[31], d_dat_o[20:0] };
+				8'h54: vmode4 <= d_dat_o[0];
+				8'h58: vcline <= { d_dat_o[31], d_dat_o[21:0] };
 				8'h44: tcmp <= d_dat_o;
 				8'h48: ten <= d_dat_o[0];
 				default: ;
