@@ -7,6 +7,7 @@
    - The video: the plane buffers, CLine and the mode of Video.c go to the registers of mm_video at every tick
      (written when they change).
    - The USB CDC calls of Main.c (kg_usb.h) on the console port; the core timer, interrupts on / off, reset.
+   - Ф4 sound (kg_audio.c): the tick fills the sample fifo of mm_pwm (T1Interrupt of Audio.c).
    - Ф3 storage (kg_blk.c, kg_fsio.c, kg_drivea.c): the tick saves drive A:, tells Files.c about a new SD card image
      (SDCardRemoved: it mounts it again) and sets the card pins of Timers.c / Files.c (SD_CD = no image, SD_WE =
      write protected). */
@@ -21,6 +22,7 @@
 void T4Interrupt(void);
 void kg_drivea_tick(void);
 void kg_drivea_flush(void);
+void kg_audio_tick(void);
 void CNInterrupt(void);
 
 /* ------------------------------------------------------------------ interrupts */
@@ -28,6 +30,7 @@ void CNInterrupt(void);
 #define TICK_US 500
 static volatile int t4_on;
 static int irq_ready;
+static volatile int in_trap;                   /* the tick runs: interrupts stay off (T1Interrupt of Audio.c turns them on) */
 void mT4IntEnable(int on) { t4_on = on; }
 void mT5IntEnable(int on) { (void)on; }       /* the timer 5 of the serial ports: not used */
 
@@ -36,7 +39,7 @@ unsigned int INTDisableInterrupts(void) {
     __asm__ volatile ("csrrc %0, mstatus, 8" : "=r"(s) :: "memory");
     return s & 8;
 }
-void INTEnableInterrupts(void) { if (irq_ready) __asm__ volatile ("csrs mstatus, 8" ::: "memory"); }
+void INTEnableInterrupts(void) { if (irq_ready && !in_trap) __asm__ volatile ("csrs mstatus, 8" ::: "memory"); }
 
 /* the core timer: 40 MHz (SYSCLK / 2 of the Maximite) from the clock counter of the board (75 MHz) */
 static uint32_t ct_last, ct_val, ct_rem, ct_reads;
@@ -122,10 +125,13 @@ void kg_trap(uint32_t cause, uint32_t epc, uint32_t tval) {
         MMIO_TCMP = next_us;
         int b;
         while ((b = (int)MMIO_KBD) >= 0) ps2_byte(b & 0xff);
+        in_trap = 1;
         sd_tick();
         kg_drivea_tick();
         if (t4_on) T4Interrupt();
+        kg_audio_tick();
         video_sync();
+        in_trap = 0;
         return;
     }
     /* anything else: a bug of the port; tell the console and stop */

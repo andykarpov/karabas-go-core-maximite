@@ -299,6 +299,8 @@ wire [22:0] vcline;
 wire vmode4;
 wire [15:0] vid_wd;
 wire [8:0] dbg_exit;
+wire signed [15:0] pcm_l, pcm_r;
+wire pcm_t;
 
 mm_soc soc (
 	.clk(clk_sys),
@@ -315,6 +317,7 @@ mm_soc soc (
 	.sdc_byte_in_strobe(sdc_byte_in_strobe), .sdc_byte_addr(sdc_byte_addr), .sdc_byte_in_data(sdc_byte_in_data),
 	.sdc_byte_out_data(sdc_byte_out_data), .img_flush(img_flush), .bk_mount(bk_mount), .bk_size(bk_size),
 	.bk_flushed(bk_flushed), .bk_result(bk_result), .rtc_a(rtc_a), .rtc_di(rtc_di), .rtc_cs(rtc_cs), .rtc_do(rtc_do),
+	.pcm_l(pcm_l), .pcm_r(pcm_r), .pcm_t(pcm_t),
 	.dbg_exit(dbg_exit), .cpu_run(cpu_run),
 	.sdr_a(SDR_A), .sdr_ba(SDR_BA), .sdr_dq_i(SDR_DQ), .sdr_dq_o(sdr_dq_o), .sdr_dq_oe_n(sdr_dq_oe_n),
 	.sdr_dqm(SDR_DQM), .sdr_ras_n(SDR_RAS_N), .sdr_cas_n(SDR_CAS_N), .sdr_we_n(SDR_WE_N),
@@ -356,6 +359,7 @@ mm_audio audio (
 	.adc_lrck(ADC_LRCK),
 	.adc_dout(ADC_DOUT),
 	.adc_gain(3'd4),
+	.pcm_l(pcm_l), .pcm_r(pcm_r), .pcm_t(pcm_t),
 	.snd_l(snd_l),
 	.snd_r(snd_r)
 );

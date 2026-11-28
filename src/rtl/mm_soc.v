@@ -27,6 +27,7 @@
      48 W  TEN: bit 0
      50 R  SW: the OSD switches (kg_mcu2 SW[31:0])
      60..84    the storage and the clock (mm_blk.v): LBA, CMD, STAT, SIZE0 / 1, MOUNTS, BK, FLUSHED, RTC_A, RTC
+     88..9c    the sound (mm_pwm.v): PER, DUTY0 / 1, SMP_PER, PUSH, LEVEL
    0x80000800 the sector buffer of mm_blk (512 bytes; a read takes a clock more)
  Instruction fetch: the SDRAM only (the program). The I and D buses share the SDRAM (D first), the
  owner keeps it to the last ack of its transaction (CTI 010 = more beats).
@@ -104,6 +105,11 @@ module mm_soc #(
 	output wire [7:0] rtc_di,
 	output wire rtc_cs,
 	input wire [7:0] rtc_do,
+
+	// the sound of the Maximite (mm_pwm.v): a new pair with each toggle of pcm_t (48.8 kHz)
+	output wire signed [15:0] pcm_l,
+	output wire signed [15:0] pcm_r,
+	output wire pcm_t,
 
 	output reg [8:0] dbg_exit = 9'd0,
 	output wire cpu_run,
@@ -275,6 +281,11 @@ reg buf_wait = 1'b0;                        // a read of the sector buffer: its 
 wire io_go = d_req && d_io && !io_ack && !buf_wait && !cpu_reset;
 wire io_buf = d_adr[9];                     // 0x80000800
 wire [31:0] blk_rd, buf_q;
+wire [31:0] pwm_level;
+mm_pwm pwm (
+	.clk(clk), .reset(cpu_reset), .reg_wr(io_go && d_we && !io_buf), .reg_off(io_off), .reg_wd(d_dat_o),
+	.level(pwm_level), .pcm_l(pcm_l), .pcm_r(pcm_r), .pcm_t(pcm_t)
+);
 mm_blk blk (
 	.clk(clk),
 	.reg_wr(io_go && d_we && !io_buf), .reg_off(io_off), .reg_wd(d_dat_o), .reg_rd(blk_rd),
@@ -351,6 +362,7 @@ always @(posedge clk) begin
 				       else begin io_dat <= { 24'd0, kbd_mem[kbd_r] }; kbd_r <= kbd_r + 4'd1; end
 				8'h40: io_dat <= us;
 				8'h50: io_dat <= sw;
+				8'h9c: io_dat <= pwm_level;
 				default: io_dat <= blk_rd;
 			endcase
 		end

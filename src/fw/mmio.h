@@ -42,5 +42,15 @@
 #define BLK_BUSY 1u
 #define BLK_ERR  2u
 #define BLK_FLUSH_REQ 4u
+/* Ф4 sound (mm_pwm.v): the two PWM outputs of the Maximite (timer 2 + OC2 right / OC4 left) and the samples of its
+   timer 1 (a fifo), all in clocks of the CPU (75 MHz) */
+#define MMIO_PWM_PER     MMIO_REG(0x88) /* write: the PWM period (0 = off) */
+#define MMIO_PWM_DUTY(c) MMIO_REG(0x8c + 4 * (c)) /* write: { bit 31 on, the duty }: 0 OC2 (right), 1 OC4 (left) */
+#define MMIO_SMP_PER     MMIO_REG(0x94) /* write: the clocks between the fifo samples (0 = off, the fifo emptied) */
+#define MMIO_SMP_PUSH    MMIO_REG(0x98) /* write: { left [31:16], right [15:0] } signed samples */
+#define MMIO_SMP_LEVEL   MMIO_REG(0x9c) /* read: the samples in the fifo (255 max) */
+#define MMIO_PWM_LEVEL   MMIO_REG(0xa0) /* write: { left [31:16], right [15:0] } signed: the output while LMODE */
+#define MMIO_PWM_LMODE   MMIO_REG(0xa4) /* write: bit 0: a carrier above 20 kHz, its level instead of the PWM */
+#define PWM_ON 0x80000000u
 #define FILE_BASE  0x00380000u       /* the .bas file (SRAM), loaded by the sim */
 #define FILE_MAX   0x00080000u
