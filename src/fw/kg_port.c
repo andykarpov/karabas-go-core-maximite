@@ -8,7 +8,9 @@
 #include "compat/conio.h"
 #include "compat/kg_port.h"
 
-#ifdef KG_RV32
+#if defined(KG_HW)
+/* the board: kbhit / getch / ungetch / putch / kg_clock_ms in kg_hw.c */
+#elif defined(KG_RV32)
 #include "mmio.h"
 static int pend = -1;
 int kbhit(void) {

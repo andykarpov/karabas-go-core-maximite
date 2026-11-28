@@ -45,6 +45,22 @@ $(BUILD)/rv32$(V)/mmb.elf: $(M)/.stamp kg_port.c compat/*.h syscalls.c crt0.S li
 $(BUILD)/rv32$(V)/mmb.bin: $(BUILD)/rv32$(V)/mmb.elf
 	$(CROSS)objcopy -O binary $< $@
 
+# Ф1: the board firmware (kg_hw.c, crt0_hw.S, link_hw.ld): FAST, FLOAT=1, full newlib -> ../../build/hw/mmb-hw.bin
+# (the ROM of the .kg: ../roms/mmb.bin, `make rom`; it holds MMBasic: never in git, never in a public .kg)
+HWDIR   := $(BUILD)/hw
+HWFLAGS := -O2 -DDOS -funsigned-char -fsingle-precision-constant -DKG_FLOAT_PARSE -DKG_FLOAT_MATH -DKG_FAST -w $(INC)
+$(HWDIR)/mmb-hw.elf: $(M)/.stamp kg_port.c kg_hw.c font6x12.h compat/*.h syscalls.c crt0_hw.S link_hw.ld mmio.h
+	mkdir -p $(dir $@)
+	$(CROSS)gcc $(ABI) $(HWFLAGS) -g -DKG_RV32 -DKG_HW -I. -ffunction-sections -fdata-sections \
+	  -nostartfiles -u _printf_float -Wl,--gc-sections -T link_hw.ld -Wl,-Map,$(HWDIR)/mmb-hw.map \
+	  -o $@ crt0_hw.S $(SRC) kg_port.c kg_hw.c syscalls.c -lm
+	$(CROSS)size $@
+$(HWDIR)/mmb-hw.bin: $(HWDIR)/mmb-hw.elf
+	$(CROSS)objcopy -O binary $< $@
+hw: $(HWDIR)/mmb-hw.bin
+rom: $(HWDIR)/mmb-hw.bin
+	mkdir -p ../roms && cp $< ../roms/mmb.bin
+
 clean:
 	rm -rf $(BUILD)/host $(BUILD)/rv32
-.PHONY: all clean
+.PHONY: all clean hw rom

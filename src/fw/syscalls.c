@@ -12,7 +12,9 @@
 #include <sys/times.h>
 #include "mmio.h"
 
+#ifndef KG_HW
 char *kg_argv[] = { "mmb", "BENCH.BAS", 0 };
+#endif
 
 extern char __heap_start[], __heap_end[];
 static char *brk_ptr = __heap_start;
@@ -27,9 +29,16 @@ void *_sbrk(ptrdiff_t incr) {
 static uint32_t file_pos; static int file_open;
 static int is_bas(const char *n) { size_t l = strlen(n); return l > 4 && !strcasecmp(n + l - 4, ".bas"); }
 
+#ifdef KG_HW
+void kg_con_putc(int c);                    /* kg_hw.c: the USB serial and the screen */
+#endif
 int _write(int fd, const char *buf, int len) {
     if (fd != 1 && fd != 2) { errno = EBADF; return -1; }
+#ifdef KG_HW
+    for (int i = 0; i < len; i++) kg_con_putc((uint8_t)buf[i]);
+#else
     for (int i = 0; i < len; i++) MMIO_UART = (uint8_t)buf[i];
+#endif
     return len;
 }
 int _read(int fd, char *buf, int len) {
