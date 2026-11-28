@@ -4,15 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-A Colour Maximite core for the Karabas Go, Mini and Mini G boards (Xilinx Spartan-6 XC6SLX25, ISE 14.7, XST): a feasibility study (Ф0). The plan: a soft CPU (VexRiscv, as core-doom / core-agon) running MMBasic 4.5 ported to rv32, with the 480x432 8-colour video in RTL. Docs, in Russian: `docs/PLAN.md` (survey, Ф0 measurements, decisions). Follow the phases; record a changed decision in PLAN.md.
+A Colour Maximite core for the Karabas Go, Mini and Mini G boards (Xilinx Spartan-6 XC6SLX25, ISE 14.7, XST): the real Maximite port of MMBasic 4.5 (src/mx) on a VexRiscv SoC (Ф0-Ф5 done, README.md). The plan: a soft CPU (VexRiscv, as core-doom / core-agon) running MMBasic 4.5 ported to rv32, with the 480x432 8-colour video in RTL. Docs, in Russian: `docs/PLAN.md` (survey, Ф0 measurements, decisions). Follow the phases; record a changed decision in PLAN.md.
 
 ## Licence of MMBasic (read first)
 
 MMBasic 4.5 (Geoff Graham) may not be distributed, as source (modified or not) or as objects / .hex, without his written permission. So:
 
 - **No MMBasic text in git**: no copies, no patched files, no diffs. `src/mmb/prep.sh` unpacks the user's local `MMBasicSource.zip` (default `~/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip`, `MMBASIC_ZIP=`) into `build/mmsrc` (gitignored) and applies the build fixes as scripted edits; `src/mmb/fast.py` inserts the optional speed-ups as `#ifdef KG_FAST` blocks, located by function name and structure (no MMBasic statements in it).
-- **No binaries with MMBasic inside** in git or in a public release (`build/` only). A public `.kg` needs the author's written permission (the user asks him).
-- The repo is private.
+- **No binaries with MMBasic inside in git** (`build/` only). The `.kg` is published as a GitHub release asset only: 2026-11-28 the user decided to release and takes care of the author's permission himself.
+- The repo is public since the release (our sources only).
 
 ## Layout
 
