@@ -1,0 +1,4 @@
+build/
+*.o
+src/sim/iss
+src/sim/obj_*

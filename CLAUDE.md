@@ -1,0 +1,36 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+A Colour Maximite core for the Karabas Go, Mini and Mini G boards (Xilinx Spartan-6 XC6SLX25, ISE 14.7, XST): a feasibility study (Ф0). The plan: a soft CPU (VexRiscv, as core-doom / core-agon) running MMBasic 4.5 ported to rv32, with the 480x432 8-colour video in RTL. Docs, in Russian: `docs/PLAN.md` (survey, Ф0 measurements, decisions). Follow the phases; record a changed decision in PLAN.md.
+
+## Licence of MMBasic (read first)
+
+MMBasic 4.5 (Geoff Graham) may not be distributed, as source (modified or not) or as objects / .hex, without his written permission. So:
+
+- **No MMBasic text in git**: no copies, no patched files, no diffs. `src/mmb/prep.sh` unpacks the user's local `MMBasicSource.zip` (default `~/Documents/Projects/Retrocomp/Maximite/source/MMBasicSource.zip`, `MMBASIC_ZIP=`) into `build/mmsrc` (gitignored) and applies the build fixes as scripted edits; `src/mmb/fast.py` inserts the optional speed-ups as `#ifdef KG_FAST` blocks, anchored on function signatures.
+- **No binaries with MMBasic inside** in git or in a public release (`build/` only). A public `.kg` needs the author's written permission (the user asks him).
+- The repo is private.
+
+## Layout
+
+- `src/mmb/`: `prep.sh` (unpack + fixes), `fast.py` (KG_FAST: findline cache, temp-string high-water mark).
+- `src/fw/`: the DOS port of MMBasic (console only) for the host (`build/host*/mmb prog.bas < /dev/null`) and for rv32im (`build/rv32*/mmb.bin`, xPack riscv-none-elf-gcc 15.2.0-1 in `~/opt`). `kg_port.c` = console / timer / single-precision number parsing and sin / cos (XC32 has a 32-bit double), `syscalls.c` = newlib (one read-only .bas file at FILE_BASE). `make` and `make FAST=1`.
+- `src/sim/`: `iss` (RV32IM ISS: cache model 1..N ways, time model `cycles = 1.9 instr + 28 per line fill`, TIMER reads the modelled time), `obj_<CPU>/tb_soc` (Verilator VexRiscv on memory models, `make obj_VexRiscv_16k/tb_soc CPU=VexRiscv_16k`), `run_f0.sh` (host = rv32 check + the BM table).
+- `src/rtl/vexriscv/`: pre-generated VexRiscv (MIT): 4K / 4K (core-doom) and 16K / 16K (core-agon).
+- `src/bench/`: BASIC benchmarks (Rugg / Feldman BM1-BM8 own text, `bm_cal.bas` = short version for Verilator).
+
+## Rules of the core
+
+The rules of the other karabas-go cores apply: standard video timing with syncs always present, `FT_CLK_OUT` about 8 MHz on Mini / Mini G, Go `FDC_*` outputs 0 when unused, Mini / Mini G drive T3 (`FLASH_CS_N`) = 0, OSD switch index = item position unless `"index"`, an OSD value shows 10 characters at most, FL slots 0..7 only, Verilog-2001 for XST, imported code marked `karabas:`.
+
+- **Ask the user before every check on the board** (and the HDMI capture). Ask before a firmware flash.
+- One branch per phase of `docs/PLAN.md`, one PR at its end.
+- Heavy builds: Mini G only while working on one feature, all boards for a release; map with cost table 2 first.
+- Tests and sims run in seconds; longer runs only after asking (Verilator ~1.3 MHz: `bm_cal.bas` only).
+
+## Memory
+
+The Claude Code memory of this repo is shared with all karabas-go repos: `~/.claude/projects/<this project>/memory` is a symlink to `../karabas-go-notes` (private repo `andykarpov/karabas-go-notes`). Its `MEMORY.md` is split by repo; commit and push it after every memory change.
