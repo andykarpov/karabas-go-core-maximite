@@ -53,7 +53,8 @@ reg [15:0] smp_per = 16'd0, smp_cnt = 16'd0;
 
 // the fifo of timer 1 samples
 reg [7:0] f_w = 8'd0, f_r = 8'd0;
-wire [8:0] f_level = { 1'b0, f_w } - { 1'b0, f_r };
+wire [7:0] f_used = f_w - f_r;                         // modulo 256: 255 = full
+wire [8:0] f_level = { 1'b0, f_used };
 assign level = { 23'd0, f_level };
 wire [31:0] f_q;
 reg f_pop = 1'b0;
