@@ -1,3 +1,6 @@
 [submodule "modules"]
 	path = modules
 	url = https://github.com/andykarpov/karabas-go-modules
+[submodule "src/mist/mist-modules"]
+	path = src/mist/mist-modules
+	url = https://github.com/mist-devel/mist-modules.git
