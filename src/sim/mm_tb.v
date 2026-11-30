@@ -3,7 +3,8 @@
 // Ф1 Verilator top of tb_rtl.cpp: mm_soc + mm_video as the board tops connect them (no kg_mcu2, no HDMI);
 // the testbench drives both clocks (clk_pix = clk_sys / 3), the pins of the memories, the console bytes,
 // Ф3: the file mounter (the sdc_* side of kg_l2_img) and the clock registers (kg_l2_rtc) as models.
-module mm_tb (
+// Ф6: SRAM_SD = 1: the SRAM range in the SDRAM (MiST), the SRAM model unused.
+module mm_tb #(parameter SRAM_SD = 0) (
 	input wire clk_sys,
 	input wire clk_pix,
 	input wire reset,
@@ -67,7 +68,7 @@ wire [21:0] vbase_r, vbase_g, vbase_b;
 wire [22:0] vcline;
 wire vmode4;
 wire [15:0] vid_wd;
-mm_soc #(.SDRAM_INIT_CLOCKS(15'd100)) soc (
+mm_soc #(.SDRAM_INIT_CLOCKS(15'd100), .SRAM_SD(SRAM_SD)) soc (
 	.clk(clk_sys), .reset(reset),
 	.ld_kind(2'd0), .ld_active(1'b0), .ld_addr(32'd0), .ld_data(8'd0), .ld_wr(1'b0), .ld_ready(),
 	.ps2_code(ps2_code), .ps2_wr(ps2_wr), .sw(32'd0),

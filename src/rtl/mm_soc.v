@@ -35,12 +35,19 @@
  Loader (kg_mcu2 LD_*, while the CPU is in reset): kind 0 (the ROMs of the .kg) to the SDRAM from 0, a byte
  per SDRAM write (byte select), ld_ready low while one is pending. The CPU is held in reset while anything
  loads and until the SDRAM is up.
+
+ SRAM_SD = 1 (boards without the SRAM: MiST, docs/PLAN.md Ф6): the SRAM range of the CPU (4 MB at 0) is the
+ SDRAM from SRAM_SD_BASE (16 MB, bank 2: the program has 0..16 MB), served through the D owner; the video
+ is one more owner of the SDRAM: its rows are read in line fills of 8 words (32 bytes) of the SDRAM, the
+ halfwords outside the request dropped; the video and the CPU take turns when both wait. Not while the
+ CPU is in reset (the loader alone then: no byte may wait long). The SRAM pins are unused (MA etc. 0 / idle).
 */
 module mm_soc #(
 	parameter SDRAM_INIT_CLOCKS = 15'd16000,
 	parameter MS_DIV = 17'd75000,         // clocks per millisecond
 	parameter US_DIV = 7'd75,             // clocks per microsecond
-	parameter [31:0] RESET_VECTOR = 32'h10000000
+	parameter [31:0] RESET_VECTOR = 32'h10000000,
+	parameter SRAM_SD = 0                 // 1: the SRAM range in the SDRAM (no SRAM on the board)
 ) (
 	input wire clk,
 	input wire reset,                     // the whole machine (PLL, the Reset item)
@@ -194,11 +201,14 @@ wire i_req = i_cyc & i_stb;
 wire d_io = d_adr[29];                      // 0x80000000
 wire d_sd = ~d_io & d_adr[26];              // 0x10000000
 wire d_sr = ~d_io & ~d_adr[26];
+wire d_sdr = d_sd | (SRAM_SD != 0 && d_sr);     // the D bus asks the SDRAM
+// the SDRAM word address of a D access: the program range as it is, the SRAM range at 16 MB
+wire [24:2] d_sd_adr = d_sd ? d_adr[22:0] : { 3'b100, d_adr[19:0] };
 
 // ------------------------------------------------------------------ SDRAM and its owner
 
-localparam [1:0] O_NONE = 2'd0, O_D = 2'd1, O_I = 2'd2, O_LD = 2'd3;
-reg [1:0] own = O_NONE;
+localparam [2:0] O_NONE = 3'd0, O_D = 3'd1, O_I = 3'd2, O_LD = 3'd3, O_V = 3'd4;
+reg [2:0] own = O_NONE;
 wire sd_ack;
 wire [31:0] sd_dat;
 reg sd_cyc, sd_we;
@@ -210,21 +220,36 @@ reg [31:0] sd_wdat;
 always @(*) begin
 	sd_cyc = 1'b0; sd_we = 1'b0; sd_sel = 4'hF; sd_adr = 23'd0; sd_cti = 3'd0; sd_wdat = 32'd0;
 	case (own)
-	O_D: begin sd_cyc = d_req; sd_we = d_we; sd_sel = d_sel; sd_adr = d_adr[22:0]; sd_cti = d_cti; sd_wdat = d_dat_o; end
+	O_D: begin sd_cyc = d_req; sd_we = d_we; sd_sel = d_sel; sd_adr = d_sd_adr; sd_cti = d_cti; sd_wdat = d_dat_o; end
 	O_I: begin sd_cyc = i_req; sd_we = 1'b0; sd_sel = 4'hF; sd_adr = i_adr[22:0]; sd_cti = i_cti; end
 	O_LD: begin sd_cyc = ld_pend; sd_we = 1'b1; sd_sel = 4'b0001 << ld_a[1:0]; sd_adr = ld_a[24:2]; sd_cti = 3'd0; sd_wdat = {4{ld_d}}; end
+	O_V: begin sd_cyc = 1'b1; sd_adr = { 3'b100, sv_line, 3'b000 }; sd_cti = sv_beat == 3'd7 ? 3'b111 : 3'b010; end
 	default: ;
 	endcase
 end
 
+// the video owner (SRAM_SD): its request, the line being read, the beat of the line fill
+reg sv_pend = 1'b0;                         // a request of mm_video not done
+reg [20:0] sv_start = 21'd0;                // its first halfword
+reg [20:0] sv_end = 21'd0;                  // the halfword after its last
+reg [16:0] sv_line = 17'd0;                 // the 32-byte line being read (halfword address [20:4])
+reg [2:0] sv_beat = 3'd0;                   // the word of the line acked next
+reg sv_last = 1'b0;                         // the last owner was the video (the CPU next if it waits)
+reg sv_hi = 1'b0;                           // the high halfword of the last word is to go out
+reg [15:0] sv_hd = 16'd0;
+reg [20:0] sv_ha = 21'd0;                   // its halfword address
+
 // the owner: kept to the last ack of a transaction (an ack with CTI not 010)
+wire cpu_wants = (d_req && d_sdr) || i_req;
 always @(posedge clk) begin
 	if (cpu_reset) begin
 		own <= ld_pend ? O_LD : O_NONE;
 		if (own == O_LD && sd_ack) own <= O_NONE;
+		if (own == O_V && !(sd_ack && sd_cti != 3'b010)) own <= O_V;   // a line fill is never cut
 	end else if (own == O_NONE) begin
-		if (d_req && d_sd) own <= O_D;
-		else if (i_req) own <= O_I;
+		if (SRAM_SD != 0 && sv_pend && (!sv_last || !cpu_wants)) begin own <= O_V; sv_last <= 1'b1; end
+		else if (d_req && d_sdr) begin own <= O_D; sv_last <= 1'b0; end
+		else if (i_req) begin own <= O_I; sv_last <= 1'b0; end
 	end else if (sd_ack && sd_cti != 3'b010)
 		own <= O_NONE;
 end
@@ -243,6 +268,51 @@ mm_sdram #(.INIT_CLOCKS(SDRAM_INIT_CLOCKS)) sdram (
 
 wire sr_ack;
 wire [31:0] sr_dat;
+generate if (SRAM_SD != 0) begin : g_sram_sd
+	// the video from the SDRAM: halfwords sv_start..sv_end-1 out as vid_we / vid_wa / vid_wd, in order (the
+	// lines are read from their first word: the beats come in address order)
+	reg sv_we = 1'b0;
+	reg [8:0] sv_wa = 9'd0;
+	reg [15:0] sv_wd = 16'd0;
+	wire [20:0] h_lo = { sv_line, sv_beat, 1'b0 };   // the halfwords of the word acked now
+	wire [20:0] h_hi = { sv_line, sv_beat, 1'b1 };
+	wire in_lo = h_lo >= sv_start && h_lo < sv_end;
+	wire in_hi = h_hi >= sv_start && h_hi < sv_end;
+	always @(posedge clk) begin
+		sv_we <= 1'b0;
+		if (vid_req && !sv_pend && vid_len != 9'd0) begin
+			sv_pend <= 1'b1;
+			sv_start <= vid_adr;
+			sv_end <= vid_adr + { 12'd0, vid_len };
+			sv_line <= vid_adr[20:4];
+			sv_beat <= 3'd0;
+		end
+		if (sv_hi) begin
+			sv_hi <= 1'b0;
+			sv_we <= 1'b1; sv_wa <= sv_ha - sv_start; sv_wd <= sv_hd;
+		end
+		if (own == O_V && sd_ack) begin
+			sv_beat <= sv_beat + 3'd1;
+			if (in_lo) begin sv_we <= 1'b1; sv_wa <= h_lo - sv_start; sv_wd <= sd_dat[15:0]; end
+			if (in_hi) begin sv_hi <= 1'b1; sv_ha <= h_hi; sv_hd <= sd_dat[31:16]; end
+			if (sv_beat == 3'd7) begin
+				sv_line <= sv_line + 17'd1;
+				if ({ sv_line + 17'd1, 4'd0 } >= sv_end) sv_pend <= 1'b0;
+			end
+		end
+	end
+	assign vid_we = sv_we;
+	assign vid_wa = sv_wa;
+	assign vid_wd = sv_wd;
+	assign vid_busy = sv_pend | sv_hi;
+	assign sr_ack = 1'b0;
+	assign sr_dat = 32'd0;
+	assign MA = 21'd0;
+	assign MD_O = 16'd0;
+	assign MD_OE_N = 16'hFFFF;
+	assign MWR_N = 2'b11;
+	assign MRD_N = 2'b11;
+end else begin : g_sram
 mm_sram sram (
 	.clk(clk),
 	.wb_cyc(d_req & d_sr & ~cpu_reset), .wb_stb(d_req & d_sr & ~cpu_reset), .wb_we(d_we), .wb_sel(d_sel),
@@ -252,6 +322,7 @@ mm_sram sram (
 	.dma_req(1'b0), .dma_src(21'd0), .dma_dst(21'd0), .dma_len(16'd0), .dma_busy(),
 	.MA(MA), .MD_I(MD_I), .MD_O(MD_O), .MD_OE_N(MD_OE_N), .MWR_N(MWR_N), .MRD_N(MRD_N)
 );
+end endgenerate
 
 // ------------------------------------------------------------------ console input / keyboard fifos
 
@@ -383,7 +454,7 @@ always @(*) begin
 	i_ack = (own == O_I) & sd_ack;
 	i_dat_i = sd_dat;
 	d_ack = ((own == O_D) & sd_ack) | sr_ack | io_ack;
-	d_dat_i = d_io ? io_dat : d_sd ? sd_dat : sr_dat;
+	d_dat_i = d_io ? io_dat : d_sdr ? sd_dat : sr_dat;
 end
 
 endmodule

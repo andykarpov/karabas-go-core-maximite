@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 C=${1:-VexRiscv_32k2w}; B=../../build/mx-p20/mmx.bin; T=../../build/rtl; mkdir -p $T
 printf 'print "Hello, Maximite!"\rprint 6*7, sqr(2)\rcls\rcircle(240,216),100,2,F\rline(0,0)-(479,431),6\rcolour 3:print "Colour!"\r' > $T/mx_in.txt
 nice -n 19 ./obj_rtl_$C/tb_rtl $B --stdin $T/mx_in.txt --max 400 --frames 3 --shot $T/mx_rtl.ppm | tr -d '\r' > $T/mx_rtl.txt
-./iss $B --org 0x10000000 --stdin $T/mx_in.txt --max 400 --shot $T/mx_iss.ppm 2>/dev/null | tr -d '\r' > $T/mx_iss.txt
+./iss $B --org 0x10000000 --rtc 261128123456 --stdin $T/mx_in.txt --max 400 --shot $T/mx_iss.ppm 2>/dev/null | tr -d '\r' > $T/mx_iss.txt
 tail -1 $T/mx_rtl.txt
 head -n -2 $T/mx_rtl.txt > $T/mx_rtl_con.txt
 cmp -s $T/mx_rtl_con.txt <(head -c $(stat -c %s $T/mx_rtl_con.txt) $T/mx_iss.txt) && echo "console: RTL = ISS" || { echo "console differs"; diff <(cat $T/mx_rtl_con.txt) <(head -c $(stat -c %s $T/mx_rtl_con.txt) $T/mx_iss.txt) | head; exit 1; }

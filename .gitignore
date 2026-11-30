@@ -40,3 +40,12 @@ src/karabas_*_par.xrpt
 src/kg_*.stamp
 src/*.log
 src/*.html
+src/mist/db/
+src/mist/incremental_db/
+src/mist/output_files/
+src/mist/build.log
+src/mist/PLLJ_PLLSPE_INFO.txt
+src/mist/*.qws
+src/mist/sim/obj/
+src/mist/sim/obj.log
+src/mist/sim/obj_src/
