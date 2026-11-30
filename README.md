@@ -16,7 +16,9 @@ Status: checked on Mini G (the screen, the keyboard, the full-screen editor, the
 
 Speed: BASIC runs at about 0.84 of the original Maximite (the Rugg / Feldman benchmarks BM1–BM8, against the published 2012 timings).
 
-Contents: [Getting started](#getting-started) · [Drives](#drives) · [Keys](#keys) · [The clock](#the-clock) · [Sound](#sound) · [The console on USB](#the-console-on-usb) · [What is not there](#what-is-not-there) · [How the core works](#how-the-core-works) · [Building](#building) · [Licence and sources](#licence-and-sources)
+There is also a port to the **MiST** board (see [MiST](#mist)).
+
+Contents: [Getting started](#getting-started) · [Drives](#drives) · [Keys](#keys) · [The clock](#the-clock) · [Sound](#sound) · [The console on USB](#the-console-on-usb) · [What is not there](#what-is-not-there) · [MiST](#mist) · [How the core works](#how-the-core-works) · [Building](#building) · [Licence and sources](#licence-and-sources)
 
 ## Getting started
 
@@ -56,6 +58,23 @@ The USB serial console of the Maximite is the USB serial port of the board (on L
 - The I/O pins of the Maximite (`SETPIN`, `PIN()`), its serial ports COM1 / COM2, I2C, 1-Wire and CAN: the commands are accepted, nothing is connected.
 - The composite video output: VGA timing only, 640 × 480 with the 480 × 432 picture in the middle.
 
+## MiST
+
+The same machine and the same MMBasic ROM on the MiST (Cyclone III EP3C25, SDRAM 32 MB): `src/mist`. **Not checked on a MiST yet** (built, timing met, simulated with the real `user_io` / `data_io` of mist-modules). There is no SRAM on the MiST: the frame and the RAM of MMBasic are in the SDRAM; the CPU caches are 16 KB (the block RAM of the EP3C25), so BASIC is a little slower than on the Karabas.
+
+Files in the root of the MiST SD card:
+
+| File | What |
+|---|---|
+| `maximite.rbf` | the core ([`src/mist/maximite.rbf`](src/mist/maximite.rbf)) |
+| `MAXIMITE.ROM` | MMBasic ([`src/mist/MAXIMITE.ROM`](src/mist/MAXIMITE.ROM), the ROM of `maximite.kg`); the MiST firmware loads it when the core starts |
+| `MAXIMITE.HD0` | drive B: (the SD card of the Maximite): an image of a FAT volume, as `sd.img` above; mounted by itself |
+| `MAXIMITE.HD1` | drive A: (the internal flash): [`src/mist/MAXIMITE.HD1`](src/mist/MAXIMITE.HD1) is an erased one (329 sectors of zeros); mounted by itself, written back as you save |
+
+(The MiST firmware mounts `MAXIMITE.HD0` / `.HD1` only when there is no `MAXIMITE.VHD`.) Without `MAXIMITE.HD1` drive A: lives in memory only, until the next start.
+
+OSD (F12 on the MiST): **SD card B:** and **Drive A:** (other images, Backspace unmounts), **Serial console** (the console of the Maximite on the UART pins of the MiST, 115200 8N1; off by default), **Reset**. Video: VGA 640 × 480 at 60 Hz (31 kHz; no 15 kHz RGB), YPbPr if set in `mist.ini`. Sound: the audio outputs of the MiST. The clock: from the MiST firmware when the board has one, otherwise 1 January 2000. The LED: blinking slowly = waiting for `MAXIMITE.ROM`, on = running, flickering = drive access.
+
 ## How the core works
 
 - `src/rtl/mm_soc.v`: VexRiscv, the SDRAM (the program, the C stack, drive A:), the SRAM (the RAM of MMBasic and its video buffers), the MMIO registers, the timer.
@@ -77,6 +96,8 @@ make go mini minig                                     # the bitstreams and maxi
 
 The source of MMBasic is unpacked into `build/` (not in git); `src/mmb/prep.sh` applies its build fixes.
 
+MiST: Quartus II 13.0 SP1 (or 13.1) with Cyclone III; `make -C src/mist` makes `maximite.rbf`, `MAXIMITE.ROM` and `MAXIMITE.HD1` (`git submodule update --init` first: mist-modules); `src/mist/sim/run_mist.sh` checks the top in Verilator against the ISS.
+
 Simulation (`src/sim`): `iss` (a fast RV32IM simulator with the video, the drives, the clock and the sound: `--sd`, `--drivea`, `--wav`), `tb_rtl` (Verilator: the SoC RTL on the memory models), `run_mx.sh`, `run_files.sh`.
 
 ## Licence and sources
@@ -85,4 +106,4 @@ Simulation (`src/sim`): `iss` (a fast RV32IM simulator with the video, the drive
 - MMBasic support and its community: [The Back Shed forum, MMBasic section](https://www.thebackshed.com/forum/ViewForum.php?FID=16).
 - Our code: GPL-3.0 (`LICENSE`).
 - VexRiscv: MIT (`src/rtl/vexriscv/LICENSE`). FatFs R0.15a: © ChaN, BSD-style (`src/mx/fatfs/LICENSE.txt`).
-- The board modules (`modules/`): karabas-go-modules.
+- The board modules (`modules/`): karabas-go-modules. MiST: [mist-modules](https://github.com/mist-devel/mist-modules) (GPL-3.0, `src/mist/mist-modules`); the pin list as the mist-devel cores.

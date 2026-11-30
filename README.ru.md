@@ -16,7 +16,9 @@ Colour Maximite (Geoff Graham, 2012: PIC32MX795 на 80 МГц, MMBasic 4.5, 480
 
 Скорость: BASIC — около 0.84 от оригинального Maximite (тесты Rugg / Feldman BM1–BM8 против опубликованных замеров 2012 года).
 
-Содержание: [Начало](#начало) · [Диски](#диски) · [Клавиши](#клавиши) · [Часы](#часы) · [Звук](#звук) · [Консоль по USB](#консоль-по-usb) · [Чего нет](#чего-нет) · [Как устроено](#как-устроено) · [Сборка](#сборка) · [Лицензии и исходники](#лицензии-и-исходники)
+Есть и порт на плату **MiST** (см. [MiST](#mist)).
+
+Содержание: [Начало](#начало) · [Диски](#диски) · [Клавиши](#клавиши) · [Часы](#часы) · [Звук](#звук) · [Консоль по USB](#консоль-по-usb) · [Чего нет](#чего-нет) · [MiST](#mist) · [Как устроено](#как-устроено) · [Сборка](#сборка) · [Лицензии и исходники](#лицензии-и-исходники)
 
 ## Начало
 
@@ -56,6 +58,23 @@ USB-консоль Maximite — USB serial платы (в Linux — порт `-i
 - Выводы Maximite (`SETPIN`, `PIN()`), его последовательные порты COM1 / COM2, I2C, 1-Wire и CAN: команды принимаются, но ни к чему не подключены.
 - Композитный видеовыход: только VGA, 640 × 480 с картинкой 480 × 432 по центру.
 
+## MiST
+
+Та же машина и тот же ROM MMBasic на MiST (Cyclone III EP3C25, SDRAM 32 МБ): `src/mist`. **На MiST ещё не проверялось** (собрано, тайминги выполнены, проверено в симуляции с настоящими `user_io` / `data_io` из mist-modules). SRAM на MiST нет: кадр и RAM MMBasic лежат в SDRAM; кэши процессора — по 16 КБ (блочная память EP3C25), поэтому BASIC немного медленнее, чем на Karabas.
+
+Файлы в корне SD-карты MiST:
+
+| Файл | Что это |
+|---|---|
+| `maximite.rbf` | ядро ([`src/mist/maximite.rbf`](src/mist/maximite.rbf)) |
+| `MAXIMITE.ROM` | MMBasic ([`src/mist/MAXIMITE.ROM`](src/mist/MAXIMITE.ROM), тот же ROM, что в `maximite.kg`); прошивка MiST загружает его при запуске ядра |
+| `MAXIMITE.HD0` | диск B: (SD-карта Maximite): образ тома FAT, как `sd.img` выше; монтируется сам |
+| `MAXIMITE.HD1` | диск A: (внутренний флеш): [`src/mist/MAXIMITE.HD1`](src/mist/MAXIMITE.HD1) — пустой (329 секторов нулей); монтируется сам, сохранения пишутся в него |
+
+(Прошивка MiST монтирует `MAXIMITE.HD0` / `.HD1`, только если нет `MAXIMITE.VHD`.) Без `MAXIMITE.HD1` диск A: живёт только в памяти, до следующего запуска.
+
+OSD (F12 на MiST): **SD card B:** и **Drive A:** (другие образы, Backspace — отключить), **Serial console** (консоль Maximite на выводах UART MiST, 115200 8N1; по умолчанию выключена), **Reset**. Видео: VGA 640 × 480, 60 Гц (31 кГц; 15 кГц RGB нет), YPbPr — если включён в `mist.ini`. Звук — аудиовыходы MiST. Часы — от прошивки MiST, если они есть на плате, иначе 1 января 2000. Светодиод: медленно мигает — ждёт `MAXIMITE.ROM`, горит — работает, мерцает — обращение к диску.
+
 ## Как устроено
 
 - `src/rtl/mm_soc.v`: VexRiscv, SDRAM (программа, стек C, диск A:), SRAM (память MMBasic и его видеобуферы), регистры MMIO, таймер.
@@ -77,6 +96,8 @@ make go mini minig                                     # битстримы и m
 
 Исходники MMBasic распаковываются в `build/` (не в git); `src/mmb/prep.sh` вносит правки для сборки.
 
+MiST: Quartus II 13.0 SP1 (или 13.1) с Cyclone III; `make -C src/mist` собирает `maximite.rbf`, `MAXIMITE.ROM` и `MAXIMITE.HD1` (сначала `git submodule update --init`: mist-modules); `src/mist/sim/run_mist.sh` сверяет топ в Verilator с ISS.
+
 Симуляция (`src/sim`): `iss` (быстрый симулятор RV32IM с видео, дисками, часами и звуком: `--sd`, `--drivea`, `--wav`), `tb_rtl` (Verilator: RTL SoC на моделях памяти), `run_mx.sh`, `run_files.sh`.
 
 ## Лицензии и исходники
@@ -85,4 +106,4 @@ make go mini minig                                     # битстримы и m
 - Поддержка MMBasic и сообщество: [форум The Back Shed, раздел MMBasic](https://www.thebackshed.com/forum/ViewForum.php?FID=16).
 - Наш код: GPL-3.0 (`LICENSE`).
 - VexRiscv: MIT (`src/rtl/vexriscv/LICENSE`). FatFs R0.15a: © ChaN, лицензия в стиле BSD (`src/mx/fatfs/LICENSE.txt`).
-- Модули платы (`modules/`): karabas-go-modules.
+- Модули платы (`modules/`): karabas-go-modules. MiST: [mist-modules](https://github.com/mist-devel/mist-modules) (GPL-3.0, `src/mist/mist-modules`); выводы — как у ядер mist-devel.
