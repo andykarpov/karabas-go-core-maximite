@@ -6,7 +6,7 @@
  The Colour Maximite core on the MiST (Cyclone III EP3C25E144C8, SDRAM 32 MB, no SRAM), docs/PLAN.md Ф6:
  the same machine as the Karabas tops (mm_soc + mm_video, the same mmb.bin) with the glue of the MiST:
  - clocks: PLL 27 -> clk_sys 75 MHz (CPU, SDRAM, all of mm_soc), clk_pix 25 MHz (640x480 at 60 Hz), SDRAM_CLK
-   75 MHz SDCLK_PHASE ps after clk_sys (the commands leave the I/O registers at the rising clk_sys, the read
+   75 MHz 7 ns after clk_sys (mist_pll; the commands leave the I/O registers at the rising clk_sys, the read
    data are taken at its falling edge: mm_sdram as on the Karabas, 225 degrees there);
  - mm_soc SRAM_SD = 1: the frame and the RAM of MMBasic in the SDRAM from 16 MB;
  - user_io (mist-modules): the OSD items (status), the keys (mist_kbd -> PS/2 set 2 bytes), the SD images
@@ -16,7 +16,8 @@
  - mist_video: the OSD over the 31 kHz picture of mm_video (no scandoubler: no 15 kHz RGB), YPbPr if set;
  - the console of the Maximite on UART_TX / UART_RX (OSD item, off by default), the sound of mm_pwm as
    sigma-delta on AUDIO_L / AUDIO_R;
- - LED (low = on): off = PLL not locked, blinking = no ROM yet, on = running, flickers on drive accesses.
+ - LED (low = on): off = PLL not locked, slow blinking (~1 Hz) = no ROM yet, fast blinking (~4 Hz) = a byte of
+   the ROM was lost (the loader FIFO overflowed: a broken load), on = running, flickers on drive accesses.
 */
 module maximite_mist #(
 	parameter BUILD = "26113001"
@@ -295,30 +296,20 @@ mm_video video (
 
 // 640x480: the syncs negative on the pins (mm_video gives them positive); VGA_DE for the testbench only
 wire vga_de /* verilator public */;
-`ifdef VERILATOR
-// the scandoubler of mist-modules does not build in Verilator 5.020 (a zero-width slice at 6 -> 6 bits): the
-// testbench takes the picture through a register stage (no OSD)
-reg [5:0] vr = 6'd0, vg = 6'd0, vb = 6'd0;
-reg vhs = 1'b1, vvs = 1'b1, vde = 1'b0;
-always @(posedge clk_pix) begin
-	vr <= vid_rgb[23:18]; vg <= vid_rgb[15:10]; vb <= vid_rgb[7:2];
-	vhs <= ~vid_hs; vvs <= ~vid_vs; vde <= vid_de;
-end
-assign VGA_R = vr; assign VGA_G = vg; assign VGA_B = vb; assign VGA_HS = vhs; assign VGA_VS = vvs;
-assign vga_de = vde;
-`else
-mist_video #(.COLOR_DEPTH(6), .OUT_COLOR_DEPTH(6), .SD_HCNT_WIDTH(10)) mvideo (
+// clocked by clk_pix: no scandoubler (bypass), the colours go through it and the OSD as logic, cofi / the cleaner /
+// the output registers take every clock (blend 0, scandoubler_disable 1); COLOR_DEPTH 4 (the plane bit 4 times)
+// as 6 -> 6 bits has a zero-width slice in scandoubler_scaledepth that Verilator does not take
+mist_video #(.COLOR_DEPTH(4), .OUT_COLOR_DEPTH(6), .SD_HCNT_WIDTH(10)) mvideo (
 	.clk_sys(clk_pix),
 	.SPI_SCK(SPI_SCK), .SPI_SS3(SPI_SS3), .SPI_DI(SPI_DI),
 	.scanlines(2'b00), .ce_divider(3'd1), .scandoubler_disable(1'b1), .no_csync(1'b1), .ypbpr(ypbpr),
 	.rotate(2'b00), .blend(1'b0),
-	.R(vid_rgb[23:18]), .G(vid_rgb[15:10]), .B(vid_rgb[7:2]),
+	.R(vid_rgb[23:20]), .G(vid_rgb[15:12]), .B(vid_rgb[7:4]),
 	.HBlank(~vid_de), .VBlank(1'b0), .HSync(~vid_hs), .VSync(~vid_vs),
 	.osd_enable(),
 	.VGA_R(VGA_R), .VGA_G(VGA_G), .VGA_B(VGA_B), .VGA_VS(VGA_VS), .VGA_HS(VGA_HS),
 	.VGA_HB(), .VGA_VB(), .VGA_DE(vga_de)
 );
-`endif
 
 // ------------------------------------------------------------------ LED
 
@@ -329,7 +320,7 @@ always @(posedge clk_sys) begin
 	if (blk_active) act <= 22'h3fffff;
 	else if (act != 22'd0) act <= act - 22'd1;
 end
-wire led_on = !pll_locked ? 1'b0 : !rom_loaded ? led_cnt[24] : act == 22'd0 ? 1'b1 : led_cnt[21];
+wire led_on = !pll_locked ? 1'b0 : lf_over ? led_cnt[23] : !rom_loaded ? led_cnt[24] : act == 22'd0 ? 1'b1 : led_cnt[21];
 assign LED = ~led_on;
 
 endmodule

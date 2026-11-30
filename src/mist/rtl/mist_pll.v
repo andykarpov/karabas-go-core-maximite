@@ -4,11 +4,12 @@
  mist_pll.v
 
  The clocks of the Maximite on the MiST (Cyclone III altpll): 27 MHz in, clk_sys 75 MHz (x 25 / 9), clk_pix
- 25 MHz (x 25 / 27), clk_sdram 75 MHz SDCLK_PHASE ps after clk_sys (8333 ps = 225 degrees, as SDR_CLK of the
- Karabas tops; docs/PLAN.md Ф6).
+ 25 MHz (x 25 / 27), clk_sdram 75 MHz SDCLK_PHASE ps after clk_sys (docs/PLAN.md Ф6: 7000 ps, 189 degrees: the
+ read and the write windows of the SDRAM about equal in Quartus STA with 1 ns of board traces; 8333 ps = 225
+ degrees of the Karabas tops left the read data 1.36 ns of setup).
 */
 module mist_pll #(
-	parameter SDCLK_PHASE = "8333"
+	parameter SDCLK_PHASE = "7000"
 ) (
 	input wire inclk,
 	output wire clk_sys,

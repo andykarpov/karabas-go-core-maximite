@@ -73,7 +73,7 @@ Files in the root of the MiST SD card:
 
 (The MiST firmware mounts `MAXIMITE.HD0` / `.HD1` only when there is no `MAXIMITE.VHD`.) Without `MAXIMITE.HD1` drive A: lives in memory only, until the next start.
 
-OSD (F12 on the MiST): **SD card B:** and **Drive A:** (other images, Backspace unmounts), **Serial console** (the console of the Maximite on the UART pins of the MiST, 115200 8N1; off by default), **Reset**. Video: VGA 640 × 480 at 60 Hz (31 kHz; no 15 kHz RGB), YPbPr if set in `mist.ini`. Sound: the audio outputs of the MiST. The clock: from the MiST firmware when the board has one, otherwise 1 January 2000. The LED: blinking slowly = waiting for `MAXIMITE.ROM`, on = running, flickering = drive access.
+OSD (F12 on the MiST): **SD card B:** and **Drive A:** (other images, Backspace unmounts), **Serial console** (the console of the Maximite on the UART pins of the MiST, 115200 8N1; off by default), **Reset**. Video: VGA 640 × 480 at 60 Hz (31 kHz; no 15 kHz RGB), YPbPr if set in `mist.ini`. Sound: the audio outputs of the MiST. The clock: from the MiST firmware when the board has one, otherwise 1 January 2000. The LED: blinking slowly = waiting for `MAXIMITE.ROM`, blinking fast = the ROM load lost a byte (please report), on = running, flickering = drive access.
 
 ## How the core works
 

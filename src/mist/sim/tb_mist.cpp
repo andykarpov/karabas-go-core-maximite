@@ -318,7 +318,8 @@ int main(int argc, char **argv) {
                 hcnt = 0; vlines++;
             }
             if (vs && !prev_vs) {
-                if (frames > 0 && vlines != 525 && sync_err++ < 5) fprintf(stderr, "frame of %d lines\n", vlines);
+                // the first frame is counted from the power-up value of the mist_video registers (VS low = a false edge)
+                if (frames > 1 && vlines != 525 && sync_err++ < 5) fprintf(stderr, "frame of %d lines (frame %d, cycle %llu)\n", vlines, frames, (unsigned long long)cyc);
                 if (frames > 0 && py == 480) last_pic = pic;
                 frames++; vlines = 0; py = 0;
                 if (run_at && in_pos >= input.size() && keys.empty() && q.empty() && ++frames_after_input > stop_frames) done = true;
