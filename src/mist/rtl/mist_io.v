@@ -6,14 +6,18 @@
  Small parts of the MiST top of the Maximite (docs/PLAN.md Ф6), each its own module:
  - mist_kbd: the keys of user_io (key_strobe / key_pressed / key_extended / key_code: the PS/2 set 2 bytes of
    the IO controller without E0 / F0) back into the bytes of set 2 (E0, F0, the code) for the keyboard FIFO of
-   mm_soc (Keyboard.c of the Maximite decodes them), a byte per clock;
+   mm_soc (Keyboard.c of the Maximite decodes them), a byte per clock; the typematic repeat of a PS/2 keyboard
+   (500 ms, 12 per second: the IO controller sends a key once);
  - mist_uart: the console of the Maximite (USB serial port 0 on the Karabas) on UART_TX / UART_RX, 8N1, a
    FIFO of 256 bytes out; off: the output is taken and dropped (no waits), the input ignored (MiSTica has its
    audio in on UART_RX);
  - mist_sddac: a first order sigma-delta of a signed 16-bit sample (AUDIO_L / AUDIO_R).
 */
 
-module mist_kbd (
+module mist_kbd #(
+	parameter integer DELAY = 37500000,   // typematic delay: 500 ms at 75 MHz
+	parameter integer RATE = 6250000      // typematic period: 83 ms (12 per second)
+) (
 	input wire clk,
 	input wire key_strobe,
 	input wire key_pressed,
@@ -24,24 +28,50 @@ module mist_kbd (
 );
 reg [1:0] n = 2'd0;                       // bytes still to send after this one
 reg [7:0] b1 = 8'd0, b2 = 8'd0;
+// typematic: the IO controller of the MiST sends a key once, a PS/2 keyboard repeats the make code of the last
+// key pressed while it is held (Keyboard.c of the Maximite has no repeat of its own); not the modifier keys
+reg held = 1'b0, held_ext = 1'b0;
+reg [7:0] held_code = 8'd0;
+reg [25:0] cnt = 26'd0;
+// a key is taken into p_* and sent when the bytes before it are out (a key may come while a repeat sends E0 + code)
+reg p_valid = 1'b0, p_pressed = 1'b0, p_ext = 1'b0;
+reg [7:0] p_code = 8'd0;
+wire modifier = (!p_ext && (p_code == 8'h12 || p_code == 8'h59 || p_code == 8'h14 || p_code == 8'h11 ||
+                 p_code == 8'h58 || p_code == 8'h77 || p_code == 8'h7e)) ||
+                (p_ext && (p_code == 8'h14 || p_code == 8'h11 || p_code == 8'h1f || p_code == 8'h27 ||
+                 p_code == 8'h2f));
 always @(posedge clk) begin
 	ps2_wr <= 1'b0;
+	if (cnt != 26'd0) cnt <= cnt - 26'd1;
 	if (key_strobe) begin
-		ps2_wr <= 1'b1;
-		if (key_extended) begin
-			ps2_code <= 8'he0;
-			if (!key_pressed) begin b1 <= 8'hf0; b2 <= key_code; n <= 2'd2; end
-			else begin b1 <= key_code; n <= 2'd1; end
-		end else if (!key_pressed) begin
-			ps2_code <= 8'hf0; b1 <= key_code; n <= 2'd1;
-		end else begin
-			ps2_code <= key_code; n <= 2'd0;
-		end
-	end else if (n != 2'd0) begin
+		p_valid <= 1'b1; p_pressed <= key_pressed; p_ext <= key_extended; p_code <= key_code;
+	end
+	if (n != 2'd0) begin
 		ps2_wr <= 1'b1;
 		ps2_code <= b1;
 		b1 <= b2;
 		n <= n - 2'd1;
+	end else if (p_valid) begin
+		if (!key_strobe) p_valid <= 1'b0;
+		ps2_wr <= 1'b1;
+		if (p_pressed && !modifier) begin
+			held <= 1'b1; held_ext <= p_ext; held_code <= p_code; cnt <= DELAY[25:0];
+		end else if (!p_pressed && held && held_ext == p_ext && held_code == p_code)
+			held <= 1'b0;
+		if (p_ext) begin
+			ps2_code <= 8'he0;
+			if (!p_pressed) begin b1 <= 8'hf0; b2 <= p_code; n <= 2'd2; end
+			else begin b1 <= p_code; n <= 2'd1; end
+		end else if (!p_pressed) begin
+			ps2_code <= 8'hf0; b1 <= p_code; n <= 2'd1;
+		end else begin
+			ps2_code <= p_code; n <= 2'd0;
+		end
+	end else if (held && cnt == 26'd0) begin
+		ps2_wr <= 1'b1;                   // the make code again
+		cnt <= RATE[25:0];
+		if (held_ext) begin ps2_code <= 8'he0; b1 <= held_code; n <= 2'd1; end
+		else ps2_code <= held_code;
 	end
 end
 endmodule
