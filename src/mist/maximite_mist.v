@@ -80,13 +80,13 @@ mist_pll pll (
 // status: 0 Reset, 1 the serial console
 localparam CONF_STR = {
 	"MAXIMITE;;",
-	"S0U,IMGVHD,SD card B:;",
+	"S0U,IMGVHDHD0,SD card B:;",
 	"S1U,IMGHD1,Drive A:;",
 	"O1,Serial console,Off,On;",
 	"T0,Reset;",
 	"V,", BUILD
 };
-localparam CONF_LEN = 10 + 22 + 20 + 25 + 9 + 2 + 8;
+localparam CONF_LEN = 10 + 25 + 20 + 25 + 9 + 2 + 8;
 
 wire [63:0] status;
 wire [1:0] buttons;
