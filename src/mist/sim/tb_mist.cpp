@@ -6,7 +6,9 @@
 //     DIO_FILE_TX 0x53 0xff, DIO_FILE_TX_DAT 0x54 + 512 bytes a transfer, DIO_FILE_TX 0x53 0x00), the images
 //     (UIO_SET_SDINFO 0x1d: size 16 bytes LE, UIO_SET_SDSTAT 0x1c slot), then status 0 (or bit 1: the serial
 //     console on);
-//   - then the SD poll: UIO_GET_SDSTAT 0x16 (cmd, drive, lba BE, count); a read: UIO_SD_ACK 0x23 drive,
+//   - then the SD poll: UIO_GET_SDSTAT 0x16 (cmd, drive, lba BE), as the released firmware (250908 / 260409):
+//     only the cmd signatures 0x5x / 0x6x are served (0x8x + a count byte: firmware after 2026-06, unreleased:
+//     an error here), a write only with the SDHC bit (2) of cmd; a read: UIO_SD_ACK 0x23 drive,
 //     UIO_SECTOR_RD 0x17 + 512 bytes; a write: UIO_SD_ACK, UIO_SECTOR_WR 0x18 + 512 bytes read;
 //   - keys (--kbd text): UIO_KEYBOARD 0x05 + the set 2 bytes of one key (make, then E0 / F0 break).
 //   SPI: mode 0, SCK 4 clk_sys a bit (18.75 MHz), CONF_DATA0 (user_io) / SPI_SS2 (data_io) low around a command.
@@ -112,10 +114,13 @@ int main(int argc, char **argv) {
 
     int n_rd = 0, n_wr = 0;
     auto sd_poll = [&]() {
-        uio({ 0x16, 0, 0, 0, 0, 0, 0, 0 }, [&](const std::vector<uint8_t> &r) {
+        uio({ 0x16, 0, 0, 0, 0, 0, 0 }, [&](const std::vector<uint8_t> &r) {
             uint8_t c = r[1], drv = r[2] & 3;
             uint32_t lba = ((uint32_t)r[3] << 24) | ((uint32_t)r[4] << 16) | ((uint32_t)r[5] << 8) | r[6];
-            if ((c & 0xf0) != 0x80 || !(c & 3)) return;
+            if ((c & 0xf0) != 0x50 && (c & 0xf0) != 0x60) {   // the released firmware ignores the request
+                fprintf(stderr, "SD status 0x%02x: not served by the released MiST firmware\n", c); exit(1);
+            }
+            if (!(c & 3) || ((c & 3) == 2 && !(c & 4))) return;
             // next (before anything queued): the ack, then the sector
             if ((c & 3) == 1) {                           // read: the sector to the core
                 std::vector<uint8_t> b = { 0x17 }, s(512, 0);

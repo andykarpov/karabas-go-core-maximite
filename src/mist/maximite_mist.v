@@ -97,7 +97,7 @@ wire [7:0] key_code;
 wire [31:0] sd_lba;
 wire [1:0] sd_rd, sd_wr, img_mounted;
 wire sd_ack, sd_dout_strobe;
-wire [16:0] sd_buff_addr;
+wire [8:0] sd_buff_addr;
 wire [7:0] sd_dout, sd_din;
 wire [63:0] img_size;
 // the MISO of user_io and data_io: both on the SPI_DO pin, each high-Z while its select is high; in Verilator
@@ -120,7 +120,7 @@ user_io #(.STRLEN(CONF_LEN), .SD_IMAGES(2), .PS2DIV(750)) uio (
 	.joystick_analog_0(), .joystick_analog_1(),
 	.buttons(buttons), .switches(), .scandoubler_disable(), .ypbpr(ypbpr), .no_csync(),
 	.status(status), .core_mod(), .rtc(rtc),
-	.sd_lba(sd_lba), .sd_cnt(8'd0), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack), .sd_ack_conf(), .sd_ack_x(),
+	.sd_lba(sd_lba), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack), .sd_ack_conf(), .sd_ack_x(),
 	.sd_conf(1'b0), .sd_sdhc(1'b1), .sd_dout(sd_dout), .sd_dout_strobe(sd_dout_strobe), .sd_din(sd_din),
 	.sd_din_strobe(), .sd_buff_addr(sd_buff_addr), .img_mounted(img_mounted), .img_size(img_size),
 	.ps2_kbd_clk(), .ps2_kbd_data(), .ps2_kbd_clk_i(1'b1), .ps2_kbd_data_i(1'b1),
@@ -262,7 +262,7 @@ mist_blk blk (
 	.sdc_sector(sdc_sector), .sdc_busy(sdc_busy), .sdc_done(sdc_done), .sdc_error(sdc_error),
 	.sdc_byte_in_strobe(sdc_byte_in_strobe), .sdc_byte_addr(sdc_byte_addr), .sdc_byte_in_data(sdc_byte_in_data),
 	.sdc_byte_out_data(sdc_byte_out_data), .bk_mount(bk_mount), .active(blk_active),
-	.sd_lba(sd_lba), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack), .sd_buff_addr(sd_buff_addr[8:0]),
+	.sd_lba(sd_lba), .sd_rd(sd_rd), .sd_wr(sd_wr), .sd_ack(sd_ack), .sd_buff_addr(sd_buff_addr),
 	.sd_dout(sd_dout), .sd_dout_strobe(sd_dout_strobe), .sd_din(sd_din),
 	.img_mounted(img_mounted), .img_size(img_size)
 );
