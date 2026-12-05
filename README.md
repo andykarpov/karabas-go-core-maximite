@@ -60,7 +60,7 @@ The USB serial console of the Maximite is the USB serial port of the board (on L
 
 ## MiST
 
-The same machine and the same MMBasic ROM on the MiST (Cyclone III EP3C25, SDRAM 32 MB): `src/mist`. **Not checked on a MiST yet** (built, timing met, simulated with the real `user_io` / `data_io` of mist-modules). There is no SRAM on the MiST: the frame and the RAM of MMBasic are in the SDRAM; the CPU caches are 16 KB (the block RAM of the EP3C25), so BASIC is a little slower than on the Karabas.
+The same machine and the same MMBasic ROM on the MiST (Cyclone III EP3C25, SDRAM 32 MB): `src/mist`. Checked on a MiST by a tester (firmware ATH250908): the screen, the keyboard with autorepeat, drives A: and B: (`CONFIG KEYBOARD` kept after a restart). Not checked yet: the sound, the UART console on the pins, YPbPr. There is no SRAM on the MiST: the frame and the RAM of MMBasic are in the SDRAM; the CPU caches are 16 KB (the block RAM of the EP3C25), so BASIC is about 12 % slower than on the Karabas (`BENCH` on B: 2.84 s on the MiST, 2.49 s on the Karabas in the ISS; the 2012 Maximite in the same layout: 2.46 s).
 
 Any released MiST firmware will do (checked against the sources of 250908 and 260409; the core does not use the multi-sector SD requests of later, unreleased firmware).
 
