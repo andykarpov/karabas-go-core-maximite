@@ -15,12 +15,12 @@
    waits in reset until the first ROM is in;
  - mist_video: the OSD over the 31 kHz picture of mm_video (no scandoubler: no 15 kHz RGB), YPbPr if set;
  - the console of the Maximite on UART_TX / UART_RX (OSD item, off by default), the sound of mm_pwm as
-   sigma-delta on AUDIO_L / AUDIO_R;
+   a PWM DAC on AUDIO_L / AUDIO_R (mist_dac; OSD item: left and right swapped);
  - LED (low = on): off = PLL not locked, slow blinking (~1 Hz) = no ROM yet, fast blinking (~4 Hz) = a byte of
    the ROM was lost (the loader FIFO overflowed: a broken load), on = running, flickers on drive accesses.
 */
 module maximite_mist #(
-	parameter BUILD = "26113001"
+	parameter BUILD = "26121301"
 ) (
 	input wire [1:0] CLOCK_27,
 	output wire LED,
@@ -77,16 +77,18 @@ mist_pll pll (
 
 // ------------------------------------------------------------------ user_io / data_io
 
-// status: 0 Reset, 1 the serial console
+// status: 0 Reset, 1 the serial console, 2 left and right swapped (the channels came out swapped on a MiST
+// of a tester, not on his MiSTica: a choice of the user, default as labelled)
 localparam CONF_STR = {
 	"MAXIMITE;;",
 	"S0U,IMGVHDHD0,SD card B:;",
 	"S1U,IMGHD1,Drive A:;",
 	"O1,Serial console,Off,On;",
+	"O2,Audio L/R,Normal,Swapped;",
 	"T0,Reset;",
 	"V,", BUILD
 };
-localparam CONF_LEN = 10 + 25 + 20 + 25 + 9 + 2 + 8;
+localparam CONF_LEN = 10 + 25 + 20 + 25 + 28 + 9 + 2 + 8;
 
 wire [63:0] status;
 wire [1:0] buttons;
@@ -279,8 +281,8 @@ mist_uart uart (
 	.tx(UART_TX), .rx(UART_RX)
 );
 
-mist_sddac dac_l (.clk(clk_sys), .pcm(pcm_l), .out(AUDIO_L));
-mist_sddac dac_r (.clk(clk_sys), .pcm(pcm_r), .out(AUDIO_R));
+mist_dac dac_l (.clk(clk_sys), .pcm(status[2] ? pcm_r : pcm_l), .out(AUDIO_L));
+mist_dac dac_r (.clk(clk_sys), .pcm(status[2] ? pcm_l : pcm_r), .out(AUDIO_R));
 
 // ------------------------------------------------------------------ video
 
