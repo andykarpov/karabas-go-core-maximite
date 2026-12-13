@@ -11,7 +11,11 @@
  - mist_uart: the console of the Maximite (USB serial port 0 on the Karabas) on UART_TX / UART_RX, 8N1, a
    FIFO of 256 bytes out; off: the output is taken and dropped (no waits), the input ignored (MiSTica has its
    audio in on UART_RX);
- - mist_sddac: a first order sigma-delta of a signed 16-bit sample (AUDIO_L / AUDIO_R).
+ - mist_dac: a signed 16-bit sample on a pin (AUDIO_L / AUDIO_R) as a PWM of 32 clocks (2.34 MHz at 75 MHz) with
+   a duty of 1..31 clocks, the fraction noise shaped (second order). Two edges per period at any level: a 1-bit
+   sigma-delta at the clock (37.5 M edges at the middle, fewer near the rails) turned the unequal rise / fall of the
+   pin into distortion, and a constant sample a few steps off the middle (the DC blocker of mm_pwm stops at +3 after
+   TONE) into a tone of some kHz; this one: no tones above -100 dBFS at rest, a 1 kHz sine harmonics -70 dB (model).
 */
 
 module mist_kbd #(
@@ -159,14 +163,30 @@ always @(posedge clk) begin
 end
 endmodule
 
-module mist_sddac (
+module mist_dac (
 	input wire clk,
 	input wire signed [15:0] pcm,
 	output reg out = 1'b0
 );
-reg [16:0] acc = 17'd0;
+reg [4:0] c = 5'd0;
+reg [4:0] duty = 5'd16;
+reg signed [23:0] e1 = 24'sd0, e2 = 24'sd0;  // the errors of the last two periods (|e| <= 0x8000)
+reg signed [23:0] w = 24'sd0;
+// the sample as a duty of 2..30 clocks with 16 bits of fraction: 2 + (pcm + 32768) * 28 / 65536
+wire [15:0] u = { ~pcm[15], pcm[14:0] };
+wire signed [23:0] x = 24'sd131072 + $signed({ 3'd0, u, 5'd0 }) - $signed({ 6'd0, u, 2'd0 });   // u * 28 = u * 32 - u * 4
+wire signed [23:0] wr = w + 24'sd32768;      // rounded: the duty in wr[23:16] (w >= 0x20000 - 3 * 0x8000 > 0)
+wire signed [7:0] q0 = wr[23:16];
+wire [4:0] q = q0 < 8'sd1 ? 5'd1 : q0 > 8'sd31 ? 5'd31 : q0[4:0];
 always @(posedge clk) begin
-	acc <= { 1'b0, acc[15:0] } + { 1'b0, ~pcm[15], pcm[14:0] };
-	out <= acc[16];
+	c <= c + 5'd1;
+	out <= c < duty;
+	if (c == 5'd30)
+		w <= x + (e1 <<< 1) - e2;
+	if (c == 5'd31) begin
+		duty <= q;
+		e2 <= e1;
+		e1 <= w - $signed({ 3'd0, q, 16'd0 });
+	end
 end
 endmodule
